@@ -26,14 +26,16 @@ import Notification from 'core/notification';
 import {
     validate, doubleCoils, LEAVES, BLOCK_TYPES, BLOCK_OF, WORD_SLOTS, isWordKind, isWordAddr, ANALOG_MAX,
 } from '../engine/program';
-import {compile, createState, scan} from '../engine/scan';
+import {compile, createState, scan, snapshot} from '../engine/scan';
 import {createProcess} from '../engine/process/models';
 import {readOutputs} from '../engine/process/closedloop';
 import {MAX_WIRES} from '../engine/wiring';
+import {MAX_PANEL_ELEMENTS} from '../engine/panel';
 import * as Edit from '../engine/edit';
 import {renderRung, updateFlow, updateBlocks, leafElement} from './ladder';
 import {renderScene, updateScene} from './scene';
 import {renderWiring} from './wiring';
+import {renderPanel, updatePanel, compatibleTags, fillTagOptions} from './panel';
 import {Trace, drawTiming, readout, LABEL_W, PLOT_W} from './timing';
 import {History} from './history';
 import {PRESETS, findPreset} from './presets';
@@ -226,6 +228,7 @@ export class Workspace {
         this.trace = new Trace(this.compiled);
         this.cursor = null;
         this.renderSceneBox();
+        this.renderPanelBox();
         this.renderWiringBox();
         this.buildLadder();
         this.fillTagSelect();
@@ -248,6 +251,22 @@ export class Workspace {
         }
         if (this.process && this.simulate) {
             renderScene(box, this.process, this.switches);
+        } else {
+            box.hidden = true;
+            box.replaceChildren();
+        }
+    }
+
+    /**
+     * Render or hide the HMI operator panel for the current program.
+     */
+    renderPanelBox() {
+        const box = this.region('panel');
+        if (!box) {
+            return;
+        }
+        if (this.program && this.program.panel && this.simulate) {
+            renderPanel(box, this.program, {editable: this.editable, switches: this.switches});
         } else {
             box.hidden = true;
             box.replaceChildren();
@@ -478,6 +497,9 @@ export class Workspace {
         this.refreshTiming();
         if (this.process && this.region('scene')) {
             updateScene(this.region('scene'), this.process, this.switches);
+        }
+        if (this.program.panel && this.region('panel')) {
+            updatePanel(this.region('panel'), this.program.panel, snapshot(this.compiled, this.state), this.switches);
         }
         this.root.querySelectorAll('tr[data-tag] .plclab-value').forEach((cell) => {
             const tag = cell.closest('tr').getAttribute('data-tag');
@@ -799,6 +821,8 @@ export class Workspace {
                 this.wiringChecked = true;
                 this.renderWiringBox();
             },
+            paneladd: () => this.panelAddOp(),
+            paneldel: () => this.panelDeleteOp(target.getAttribute('data-hmi-id')),
         };
         if (handlers[action]) {
             Promise.resolve(handlers[action]()).catch(Notification.exception);
@@ -818,6 +842,76 @@ export class Workspace {
         }
         if (this.process && this.region('scene')) {
             updateScene(this.region('scene'), this.process, this.switches);
+        }
+        if (this.program && this.program.panel && this.region('panel')) {
+            updatePanel(this.region('panel'), this.program.panel, snapshot(this.compiled, this.state), this.switches);
+        }
+    }
+
+    /**
+     * Add a new HMI element from the inline panel editor bar.
+     *
+     * @returns {Promise<void>}
+     */
+    async panelAddOp() {
+        if (!this.editable || !this.program || !this.program.panel) {
+            return;
+        }
+        if (this.program.panel.elements.length >= MAX_PANEL_ELEMENTS) {
+            return;
+        }
+        const kind = this.root.querySelector('[data-action="paneladdkind"]')?.value || 'lamp';
+        const tag = this.region('paneltag')?.value || '';
+        if (!tag) {
+            return;
+        }
+        const label = (this.region('panellabel')?.value || '').trim().slice(0, 40) || tag;
+        const copy = JSON.parse(JSON.stringify(this.program));
+        const used = new Set(copy.panel.elements.map((e) => e.id));
+        let n = copy.panel.elements.length + 1;
+        while (used.has('e' + n)) {
+            n++;
+        }
+        const item = {id: 'e' + n, kind, label, tag};
+        if (kind === 'gauge' || kind === 'bar') {
+            item.min = 0;
+            item.max = 100;
+        }
+        copy.panel.elements.push(item);
+        await this.commit(copy, this.selection);
+    }
+
+    /**
+     * Delete an HMI element by id.
+     *
+     * @param {string} id element id
+     * @returns {Promise<void>}
+     */
+    async panelDeleteOp(id) {
+        if (!this.editable || !this.program || !this.program.panel) {
+            return;
+        }
+        const copy = JSON.parse(JSON.stringify(this.program));
+        copy.panel.elements = copy.panel.elements.filter((e) => e.id !== id);
+        await this.commit(copy, this.selection);
+    }
+
+    /**
+     * Rebind an HMI element to a different tag.
+     *
+     * @param {string} id element id
+     * @param {string} tag new tag name
+     * @returns {Promise<void>}
+     */
+    async panelRebindOp(id, tag) {
+        if (!this.editable || !this.program || !this.program.panel || !tag) {
+            return;
+        }
+        const copy = JSON.parse(JSON.stringify(this.program));
+        const el = copy.panel.elements.find((e) => e.id === id);
+        if (el) {
+            el.tag = tag;
+            await this.commit(copy, this.selection);
         }
     }
 
@@ -898,6 +992,16 @@ export class Workspace {
             if (this.process && this.region('scene')) {
                 updateScene(this.region('scene'), this.process, this.switches);
             }
+            if (this.program && this.program.panel && this.region('panel')) {
+                updatePanel(this.region('panel'), this.program.panel, snapshot(this.compiled, this.state), this.switches);
+            }
+        } else if (action === 'paneladdkind') {
+            const sel = this.region('paneltag');
+            if (sel && this.program) {
+                fillTagOptions(sel, compatibleTags(this.program, target.value), '');
+            }
+        } else if (action === 'panelrebind') {
+            this.panelRebindOp(target.getAttribute('data-hmi-id'), target.value).catch(Notification.exception);
         } else if (action === 'speed') {
             this.speed = Number(target.value);
         } else if (action === 'window') {

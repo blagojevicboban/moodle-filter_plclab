@@ -1,4 +1,4 @@
-# PLCLab semantics (phases A, B, C, D and E)
+# PLCLab semantics (phases A, B, C, D, E and F)
 
 This file is the single source of truth for how a plclab-v1 program runs. The JavaScript engine
 (`amd/src/engine/scan.js`) and the PHP engine of `qtype_plclab` (`classes/local/engine.php`) both follow it, and every
@@ -233,3 +233,19 @@ structured issue codes:
 - `sensor_no_power`, `sensor_reversed_polarity`, `pnp_on_npn_input`, `npn_on_pnp_input`, `wrong_button_rail`, `unconnected_device`: input device checks.
 - `ac_on_transistor_output`, `wrong_out_com_dc`, `missing_out_com`, `ac_load_on_transistor`, `ac_on_dc_load`, `dc_on_ac_load`, `unconnected_load`: output and load checks.
 - `ac_on_analog_input`, `analog_mode_mismatch`, `missing_ai_neg`, `unconnected_analog`: analogue input checks.
+
+## HMI operator panel (phase F)
+
+A program may include an optional `"panel"` object defining an operator HMI panel that runs on the same tags and
+process scene as the ladder program:
+
+- `panel.title`: optional string (up to 60 characters).
+- `panel.elements`: list of up to 24 elements `{id, kind, label, tag, mode?, color?, min?, max?, unit?}`:
+  - `button`: momentary (`mode: "push"`, default) or latched (`mode: "toggle"`) button bound to a BOOL input (`I`) tag.
+  - `lamp`: pilot lamp (`color`: `"green"`, `"red"`, `"yellow"` or `"blue"`) bound to a BOOL tag or block output.
+  - `numeric`: integer digital display bound to any tag (INT or BOOL) or `NAME.ET` / `NAME.CV`.
+  - `gauge`: analogue dial instrument bound to an INT tag or `NAME.ET` / `NAME.CV` with integer `min < max`.
+  - `bar`: bargraph meter bound to an INT tag or `NAME.ET` / `NAME.CV` with integer `min < max`.
+
+Both JavaScript (`amd/src/engine/panel.js`) and PHP (`qtype_plclab/classes/local/panel.php`) validate `program.panel`
+and evaluate `panel_binding` requirements identically.

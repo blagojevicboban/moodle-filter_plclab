@@ -538,6 +538,86 @@ export const PRESETS = [
             rungs: [{logic: {series: [{scale: ['SENSOR', 'PCT', 0, 4095, 0, 100]}]}}],
         },
     },
+    {
+        id: 'p32_hmi_motor',
+        group: 'hmi',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            panel: {
+                title: 'Motor HMI',
+                elements: [
+                    {id: 'e1', kind: 'button', label: 'START', tag: 'START', mode: 'push'},
+                    {id: 'e2', kind: 'button', label: 'STOP', tag: 'STOP', mode: 'push'},
+                    {id: 'e3', kind: 'button', label: 'FAULT', tag: 'FAULT', mode: 'toggle'},
+                    {id: 'e4', kind: 'lamp', label: 'MOTOR', tag: 'MOTOR', color: 'green'},
+                    {id: 'e5', kind: 'lamp', label: 'ALARM', tag: 'ALARM', color: 'red'},
+                ],
+            },
+            tags: [bool('START', 'I0.0'), bool('STOP', 'I0.1'), bool('FAULT', 'I0.2'), bool('MOTOR', 'Q0.0'),
+                bool('ALARM', 'Q0.1')],
+            rungs: [
+                {logic: {series: [{parallel: [{no: 'START'}, {no: 'MOTOR'}]}, {nc: 'STOP'}, {nc: 'FAULT'}, {coil: 'MOTOR'}]}},
+                {logic: {series: [{no: 'FAULT'}, {coil: 'ALARM'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p33_hmi_tank',
+        group: 'hmi',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            process: {type: 'tank', params: {level0: 1500, lowAt: 2000, highAt: 8000, fillRate: 1500, drainRate: 1000,
+                leakRate: 400}},
+            panel: {
+                title: 'Tank HMI',
+                elements: [
+                    {id: 'e1', kind: 'button', label: 'DRAIN', tag: 'DRAIN', mode: 'toggle'},
+                    {id: 'e2', kind: 'lamp', label: 'PUMP', tag: 'PUMP', color: 'green'},
+                    {id: 'e3', kind: 'lamp', label: 'HIGH', tag: 'HIGH', color: 'yellow'},
+                    {id: 'e4', kind: 'bar', label: 'Level %', tag: 'PCT', min: 0, max: 100, unit: '%'},
+                    {id: 'e5', kind: 'numeric', label: 'Level', tag: 'PCT', unit: '%'},
+                ],
+            },
+            tags: [bool('LOW', 'I0.0'), bool('HIGH', 'I0.1'), bool('DRAIN', 'I0.2'), word('LEVEL', 'IW0'),
+                bool('PUMP', 'Q0.0'), word('PCT', 'MW0')],
+            rungs: [
+                {logic: {series: [{scale: ['LEVEL', 'PCT', 0, 4095, 0, 100]}]}},
+                {logic: {series: [{nc: 'LOW'}, {set: 'PUMP'}]}},
+                {logic: {series: [{no: 'HIGH'}, {reset: 'PUMP'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p34_hmi_heater',
+        group: 'hmi',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            process: {type: 'heater', params: {temp0: 2000, ambient: 2000, heatRate: 800, coolRate: 300, fanRate: 600,
+                alarmAt: 8500}},
+            panel: {
+                title: 'Heater HMI',
+                elements: [
+                    {id: 'e1', kind: 'button', label: 'DOOR', tag: 'DOOR_OPEN', mode: 'toggle'},
+                    {id: 'e2', kind: 'lamp', label: 'HEATER', tag: 'HEATER', color: 'yellow'},
+                    {id: 'e3', kind: 'lamp', label: 'ALARM', tag: 'ALARM', color: 'red'},
+                    {id: 'e4', kind: 'gauge', label: 'Temp', tag: 'DEG_C', min: 0, max: 100, unit: 'C'},
+                    {id: 'e5', kind: 'numeric', label: 'Temp', tag: 'DEG_C', unit: 'C'},
+                ],
+            },
+            tags: [word('TEMP', 'IW0'), bool('DOOR_OPEN', 'I0.0'), bool('HEATER', 'Q0.0'), bool('FAN', 'Q0.1'),
+                bool('ALARM', 'Q0.2'), word('DEG_C', 'MW0')],
+            rungs: [
+                {logic: {series: [{scale: ['TEMP', 'DEG_C', 0, 4095, 0, 100]}]}},
+                {logic: {series: [{lt: ['DEG_C', 60]}, {set: 'HEATER'}]}},
+                {logic: {series: [{ge: ['DEG_C', 70]}, {reset: 'HEATER'}]}},
+                {logic: {series: [{ge: ['DEG_C', 75]}, {coil: 'FAN'}]}},
+                {logic: {series: [{ge: ['DEG_C', 85]}, {coil: 'ALARM'}]}},
+            ],
+        },
+    },
 ];
 
 /**

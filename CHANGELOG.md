@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0 - 2026-12-09 (alpha)
+- HMI operator panel model and validator (`engine/panel.js`): supports momentary/toggle buttons, pilot lamps (green, red,
+  yellow, blue), numeric displays, analogue gauges and bargraph meters bound to PLC tags and block values. Rules added
+  to `docs/SEMANTICS.md`.
+- Live HMI panel and inline editor (`ui/panel.js`) integrated into the workspace alongside process scenes and ladder
+  rungs: buttons drive simulation inputs directly, lamps/gauges/bars update every scan, and elements can be added,
+  rebound or removed with undo/redo.
+- Three HMI exercises (`p32_hmi_motor`, `p33_hmi_tank`, `p34_hmi_heater`) under the new "HMI operator panel" preset
+  group (curriculum exercises 22 to 24), including combined process scene + HMI panel exercises.
+- Golden panel binding cases in `tests/golden/panel-cases.json` verified identically in JavaScript and PHP, plus
+  browser test `devtools/cdp-plclab-f.mjs`.
+
 ## 0.6.0 - 2026-12-09 (alpha)
 - Hardware wiring model and rule checker (`engine/wiring.js`): checks 24 VDC / 230 VAC power polarity, short circuits,
   AC/DC mixing, NO/NC pushbuttons, 3-wire PNP and NPN sensor compatibility, relay vs transistor outputs, DC/AC loads,

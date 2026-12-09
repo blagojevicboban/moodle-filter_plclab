@@ -3,10 +3,10 @@
 Plan: `docs/moodle-plclab/PLAN-00-plclab.md` in the codelabedu workspace. A finished item is deleted here and written to
 CHANGELOG. Code, README and CHANGELOG are English; every new string goes to `en`, `sr_lt` and `sr_cr`.
 
-## Next: phase F (0.7.0)
+## Next: phase G (0.8.0)
 
-- HMI operator panel (buttons, lamps, numeric display, analogue gauge, bar bound to tags) working alongside process
-  scenes, see the plan.
+- Pedagogy and troubleshooting: sandbox tag force, trace of selected tags, step-by-step scan inspection, "find the bug"
+  exercises (locked programs with 1-2 faults), and classroom live broadcast (`classlive.js`), see the plan.
 
 ## Open from phase C
 
