@@ -4,10 +4,13 @@ PLCLab is a programmable logic controller (PLC) simulator for Moodle: ladder pro
 cycle, process scenes and auto-graded questions. This is the filter, the core of the PLCLab family
 (`filter_plclab`, `tiny_plclab`, `qtype_plclab`).
 
-Status: skeleton (0.1.0). It shows a program as text rungs with its tag table and offers three starter exercises. The
-scan engine, the ladder editor, timers, counters and process scenes follow the plan in
-`docs/moodle-plclab/PLAN-00-plclab.md` of the codelabedu workspace; the rules of execution are drafted in
-`docs/SEMANTICS.md`.
+Status: phase A (0.2.0, alpha). Bit logic: contacts, coils, set and reset, edge contacts, a deterministic scan cycle, a
+ladder editor with power-flow colouring, Run / Stop / Step and a tag monitor, six exercises. Timers, counters,
+arithmetic and process scenes follow the plan in `docs/moodle-plclab/PLAN-00-plclab.md` of the codelabedu workspace; the
+rules of execution are in `docs/SEMANTICS.md`.
+
+Tests: `node --import ./tests/register.mjs --test "tests/unit/*.test.mjs"`. The golden cases are written by
+`tests/golden/make-cases.mjs` and also run by PHPUnit in `qtype_plclab`.
 
 ## Embedding
 

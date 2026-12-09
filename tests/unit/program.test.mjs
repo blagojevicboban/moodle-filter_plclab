@@ -11,6 +11,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Node unit tests for the plclab-v1 program model and the built-in presets.
@@ -56,7 +57,9 @@ test('validate rejects wrong schema, structure and tags', () => {
 test('validate rejects bad rungs', () => {
     assert.match(validate(program([{logic: {series: [{no: 'ZZZ'}]}}])), /unknown tag ZZZ/);
     assert.match(validate(program([{logic: {series: [{foo: 'A'}]}}])), /unknown instruction foo/);
-    assert.match(validate(program([{logic: {series: []}}])), /series/);
+    assert.match(validate(program([{logic: {parallel: []}}])), /parallel/);
+    assert.match(validate(program([{logic: {series: [{series: []}]}}])), /series/);
+    assert.equal(validate(program([{logic: {series: []}}])), null);
     assert.match(validate(program([{logic: {no: 'A', nc: 'A'}}])), /node/);
     assert.match(validate(program([{}])), /rung 1/);
 });

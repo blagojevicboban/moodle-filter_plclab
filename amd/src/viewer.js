@@ -11,6 +11,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * Entry point of filter_plclab: mounts a workspace in every [data-plclab] container of the page.
@@ -55,6 +56,8 @@ export async function init() {
             program,
             preset: node.dataset.preset,
             showPresets: node.dataset.presets !== '0' && !node.dataset.program,
+            readOnly: node.dataset.mode === 'readonly',
+            monitor: node.dataset.analyzer !== '0',
         });
     });
 }

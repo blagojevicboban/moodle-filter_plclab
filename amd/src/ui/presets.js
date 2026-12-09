@@ -11,6 +11,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
  * The built-in exercises of PLCLab. Each preset is a plclab-v1 program; the group and the title come from the
@@ -56,6 +57,45 @@ export const PRESETS = [
             meta: {scanMs: 10},
             tags: [bool('OPEN', 'I0.0'), bool('CLOSE', 'I0.1'), bool('VALVE', 'Q0.0')],
             rungs: [{logic: {series: [{no: 'OPEN'}, {set: 'VALVE'}]}}, {logic: {series: [{no: 'CLOSE'}, {reset: 'VALVE'}]}}],
+        },
+    },
+    {
+        id: 'p04_two_hand',
+        group: 'basic',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('LEFT', 'I0.0'), bool('RIGHT', 'I0.1'), bool('PRESS', 'Q0.0')],
+            rungs: [{logic: {series: [{no: 'LEFT'}, {no: 'RIGHT'}, {coil: 'PRESS'}]}}],
+        },
+    },
+    {
+        id: 'p05_toggle',
+        group: 'basic',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('BUTTON', 'I0.0'), bool('LAMP', 'Q0.0'), bool('TURN_ON', 'M0.0'), bool('TURN_OFF', 'M0.1')],
+            rungs: [
+                {logic: {series: [{p: 'BUTTON'}, {nc: 'LAMP'}, {coil: 'TURN_ON'}]}},
+                {logic: {series: [{p: 'BUTTON'}, {no: 'LAMP'}, {coil: 'TURN_OFF'}]}},
+                {logic: {series: [{no: 'TURN_ON'}, {set: 'LAMP'}]}},
+                {logic: {series: [{no: 'TURN_OFF'}, {reset: 'LAMP'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p06_alarm',
+        group: 'basic',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('FAULT', 'I0.0'), bool('ACK', 'I0.1'), bool('HORN', 'Q0.0'), bool('ALARM', 'M0.0')],
+            rungs: [
+                {logic: {series: [{no: 'FAULT'}, {set: 'ALARM'}]}},
+                {logic: {series: [{no: 'ACK'}, {nc: 'FAULT'}, {reset: 'ALARM'}]}},
+                {logic: {series: [{no: 'ALARM'}, {coil: 'HORN'}]}},
+            ],
         },
     },
 ];

@@ -35,3 +35,209 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+.plclab-palette {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+}
+
+.plclab-mode {
+    display: flex;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.plclab-kinds {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.plclab-kind {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    font-family: monospace;
+    font-weight: bold;
+}
+
+.plclab-tag-select,
+.plclab-area {
+    width: auto;
+    max-width: 100%;
+}
+
+.plclab-counter {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.plclab-status:empty,
+.plclab-warnings:empty {
+    display: none;
+}
+
+.plclab-status {
+    margin: 0.25rem 0;
+    font-weight: bold;
+}
+
+.plclab-warning {
+    margin: 0.25rem 0;
+    padding: 0.25rem 0.5rem;
+}
+
+.plclab-rung {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 0.25rem;
+}
+
+.plclab-rung-selected {
+    background: rgba(13, 110, 253, 0.08);
+}
+
+.plclab-rung-label {
+    min-width: 6rem;
+    text-align: left;
+}
+
+.plclab-rung-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.plclab-rung-svg {
+    display: block;
+    max-width: none;
+    font-family: system-ui, sans-serif;
+}
+
+.plclab-wire,
+.plclab-rail {
+    stroke: #6c757d;
+    stroke-width: 2;
+    fill: none;
+}
+
+.plclab-rail {
+    stroke: #343a40;
+    stroke-width: 3;
+}
+
+.plclab-wire.plclab-on {
+    stroke: #198754;
+    stroke-width: 3;
+}
+
+.plclab-sym {
+    stroke: #343a40;
+    stroke-width: 3;
+    fill: none;
+}
+
+.plclab-leaf.plclab-on .plclab-sym {
+    stroke: #198754;
+}
+
+.plclab-sym-text {
+    font-size: 13px;
+    font-weight: bold;
+    fill: #343a40;
+    stroke: none;
+}
+
+.plclab-leaf.plclab-on .plclab-sym-text {
+    fill: #198754;
+}
+
+.plclab-tag {
+    font-size: 13px;
+    font-weight: bold;
+    fill: #212529;
+}
+
+.plclab-addr {
+    font-size: 11px;
+    fill: #495057;
+}
+
+.plclab-hit {
+    fill: transparent;
+    stroke: transparent;
+    stroke-width: 2;
+    cursor: pointer;
+}
+
+.plclab-leaf:hover .plclab-hit {
+    stroke: #adb5bd;
+}
+
+.plclab-leaf.plclab-selected .plclab-hit,
+.plclab-leaf:focus .plclab-hit {
+    stroke: #0d6efd;
+    stroke-dasharray: 4 3;
+}
+
+.plclab-leaf:focus {
+    outline: none;
+}
+
+.plclab-value {
+    font-family: monospace;
+    font-weight: bold;
+    text-align: center;
+}
+
+.plclab-value-on {
+    background: #d1e7dd;
+    color: #0f5132;
+}
+
+.plclab-addtag {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.plclab-newtag {
+    width: 12rem;
+    max-width: 100%;
+}
+
+.plclab-switch {
+    margin: 0 0.5rem 0 0;
+    white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+    .plclab-wire,
+    .plclab-sym,
+    .plclab-rail,
+    .plclab-sym-text,
+    .plclab-tag {
+        stroke: currentcolor;
+    }
+
+    .plclab-sym-text,
+    .plclab-tag,
+    .plclab-addr {
+        fill: currentcolor;
+        stroke: none;
+    }
+}
+
+.plclab-workspace .custom-select {
+    display: inline-block;
+    width: auto;
+    max-width: 100%;
+}

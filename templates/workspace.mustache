@@ -17,18 +17,34 @@
 {{!
     @template filter_plclab/workspace
 
-    The PLCLab workspace frame: toolbar with the exercise menu, the program as text rungs and the tag table.
-    The rungs are filled by JavaScript.
+    The PLCLab workspace frame: toolbar with the exercise menu and Run, Stop, Step, Reset, the editing palette, the
+    ladder and the monitor. The rungs are drawn by JavaScript as SVG and the monitor is the template
+    filter_plclab/monitor.
+
+    Context variables required for this template:
+    * showPresets - bool, show the exercise menu
+    * uniq - string, unique suffix for element ids
+    * editable - bool, show the editing palette
+    * simulate - bool, show Run, Stop, Step and Reset
+    * presetGroups - array of groups with label and presets (id, label, selected)
+    * kinds - array of instructions of the palette (kind, symbol, label, key, coil)
+    * labels - object with the texts built from JavaScript strings (title of the palette buttons and so on)
 
     Example context (json):
     {
         "showPresets": true,
         "uniq": "x1y2z3",
+        "editable": true,
+        "simulate": true,
         "presetGroups": [
             {"label": "Bit logic", "presets": [
                 {"id": "p01_start_stop", "label": "Start-stop with a latch", "selected": true},
                 {"id": "p02_interlock", "label": "Two motors with an interlock", "selected": false}
             ]}
+        ],
+        "kinds": [
+            {"kind": "no", "symbol": "NO", "label": "Normally open contact", "key": "1"},
+            {"kind": "coil", "symbol": "( )", "label": "Coil", "key": "5"}
         ]
     }
 }}
@@ -46,18 +62,52 @@
             {{/presetGroups}}
         </select>
         {{/showPresets}}
+        {{#simulate}}
+        <button type="button" class="btn btn-primary" data-action="run">{{#str}} run, filter_plclab {{/str}}</button>
+        <button type="button" class="btn btn-secondary" data-action="stop">{{#str}} stop, filter_plclab {{/str}}</button>
+        <button type="button" class="btn btn-secondary" data-action="step">{{#str}} step, filter_plclab {{/str}}</button>
+        <button type="button" class="btn btn-secondary" data-action="reset">{{#str}} reset, filter_plclab {{/str}}</button>
+        {{/simulate}}
+        {{#editable}}
+        <button type="button" class="btn btn-outline-secondary" data-action="undo">{{#str}} undo, filter_plclab {{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary" data-action="redo">{{#str}} redo, filter_plclab {{/str}}</button>
+        {{/editable}}
+        <span class="plclab-counter text-muted" data-region="counter"></span>
     </div>
+    {{#editable}}
+    <div class="plclab-palette" role="toolbar" aria-label="{{#str}} insertpalette, filter_plclab {{/str}}">
+        <fieldset class="plclab-mode">
+            <legend class="sr-only">{{#str}} insertmode, filter_plclab {{/str}}</legend>
+            <label class="plclab-mode-label">
+                <input type="radio" name="plclab-mode-{{uniq}}" value="series" data-action="mode" checked>
+                {{#str}} mode_series, filter_plclab {{/str}}
+            </label>
+            <label class="plclab-mode-label">
+                <input type="radio" name="plclab-mode-{{uniq}}" value="branch" data-action="mode">
+                {{#str}} mode_branch, filter_plclab {{/str}}
+            </label>
+        </fieldset>
+        <span class="plclab-kinds">
+            {{#kinds}}
+            <button type="button" class="btn btn-outline-secondary plclab-kind" data-action="insert" data-kind="{{kind}}"
+                aria-label="{{label}}" title="{{label}} ({{key}})">{{symbol}}</button>
+            {{/kinds}}
+        </span>
+        <label class="plclab-tag-label" for="plclab-tag-{{uniq}}">{{#str}} taglabel, filter_plclab {{/str}}</label>
+        <select id="plclab-tag-{{uniq}}" class="custom-select plclab-tag-select" data-region="tagselect"></select>
+        <button type="button" class="btn btn-outline-danger" data-action="delete">{{#str}} deleteleaf, filter_plclab {{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary" data-action="addrung">{{#str}} addrung, filter_plclab {{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary" data-action="removerung">{{#str}} removerung, filter_plclab {{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary" data-action="rungup">{{#str}} rungup, filter_plclab {{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary" data-action="rungdown">{{#str}} rungdown, filter_plclab {{/str}}</button>
+    </div>
+    <p class="plclab-help text-muted small">{{#str}} keyshelp, filter_plclab {{/str}}</p>
+    {{/editable}}
+    {{^editable}}
     <p class="plclab-note text-muted">{{#str}} readonlynote, filter_plclab {{/str}}</p>
+    {{/editable}}
+    <div class="plclab-status" role="status" aria-live="polite" data-region="status"></div>
     <div class="plclab-ladder" data-region="ladder" role="group" aria-label="{{#str}} ladderlabel, filter_plclab {{/str}}"></div>
-    <table class="table table-sm plclab-tags">
-        <caption class="sr-only">{{#str}} tags, filter_plclab {{/str}}</caption>
-        <thead>
-            <tr>
-                <th scope="col">{{#str}} tagname, filter_plclab {{/str}}</th>
-                <th scope="col">{{#str}} tagaddress, filter_plclab {{/str}}</th>
-                <th scope="col">{{#str}} tagtype, filter_plclab {{/str}}</th>
-            </tr>
-        </thead>
-        <tbody data-region="tags"></tbody>
-    </table>
+    <div class="plclab-warnings" data-region="warnings"></div>
+    <div class="plclab-monitor" data-region="monitor"></div>
 </div>

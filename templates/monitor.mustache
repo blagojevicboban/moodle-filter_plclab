@@ -1,0 +1,88 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template filter_plclab/monitor
+
+    The tag monitor: name, address, value after the last scan and, for inputs, a switch and a push button. In the
+    editor it also lets the user add and delete tags. The values are updated by JavaScript after every scan.
+
+    Context variables required for this template:
+    * tags - array of tags: name, addr, type, isInput, on, deletable, switchLabel, pushLabel, deleteLabel
+    * editable - bool, show the add tag form and the delete buttons
+    * uniq - string, unique suffix for element ids
+    * areas - array of {value, label} for the area menu of the add tag form
+
+    Example context (json):
+    {
+        "editable": true,
+        "uniq": "x1y2z3",
+        "tags": [
+            {"name": "START", "addr": "I0.0", "type": "BOOL", "isInput": true, "on": false, "deletable": false,
+                "switchLabel": "Switch START", "pushLabel": "Push button START", "deleteLabel": "Delete tag START"},
+            {"name": "MOTOR", "addr": "Q0.0", "type": "BOOL", "isInput": false, "on": false, "deletable": true,
+                "switchLabel": "", "pushLabel": "", "deleteLabel": "Delete tag MOTOR"}
+        ],
+        "areas": [{"value": "I", "label": "Input (I)"}, {"value": "Q", "label": "Output (Q)"}]
+    }
+}}
+<table class="table table-sm plclab-tags">
+    <caption class="sr-only">{{#str}} tags, filter_plclab {{/str}}</caption>
+    <thead>
+        <tr>
+            <th scope="col">{{#str}} tagname, filter_plclab {{/str}}</th>
+            <th scope="col">{{#str}} tagaddress, filter_plclab {{/str}}</th>
+            <th scope="col">{{#str}} value, filter_plclab {{/str}}</th>
+            <th scope="col">{{#str}} control, filter_plclab {{/str}}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{#tags}}
+        <tr data-tag="{{name}}">
+            <td>{{name}}</td>
+            <td>{{addr}}</td>
+            <td class="plclab-value" data-region="value">0</td>
+            <td>
+                {{#isInput}}
+                <label class="plclab-switch">
+                    <input type="checkbox" data-action="switch" data-tag="{{name}}" aria-label="{{switchLabel}}" {{#on}}checked{{/on}}>
+                    {{#str}} switch, filter_plclab {{/str}}
+                </label>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="push" data-tag="{{name}}"
+                    aria-label="{{pushLabel}}">{{#str}} push, filter_plclab {{/str}}</button>
+                {{/isInput}}
+                {{#deletable}}
+                <button type="button" class="btn btn-sm btn-outline-danger" data-action="deltag" data-tag="{{name}}"
+                    aria-label="{{deleteLabel}}" title="{{deleteLabel}}">&times;</button>
+                {{/deletable}}
+            </td>
+        </tr>
+        {{/tags}}
+    </tbody>
+</table>
+{{#editable}}
+<div class="plclab-addtag">
+    <label class="plclab-addtag-label" for="plclab-newtag-{{uniq}}">{{#str}} newtag, filter_plclab {{/str}}</label>
+    <input type="text" id="plclab-newtag-{{uniq}}" class="form-control plclab-newtag" data-region="newtag" maxlength="32">
+    <label class="plclab-addtag-label" for="plclab-area-{{uniq}}">{{#str}} tagarea, filter_plclab {{/str}}</label>
+    <select id="plclab-area-{{uniq}}" class="custom-select plclab-area" data-region="area">
+        {{#areas}}
+        <option value="{{value}}">{{label}}</option>
+        {{/areas}}
+    </select>
+    <button type="button" class="btn btn-outline-secondary" data-action="addtag">{{#str}} addtag, filter_plclab {{/str}}</button>
+</div>
+{{/editable}}
