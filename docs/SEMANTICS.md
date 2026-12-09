@@ -1,4 +1,4 @@
-# PLCLab semantics (phases A, B and C)
+# PLCLab semantics (phases A, B, C and D)
 
 This file is the single source of truth for how a plclab-v1 program runs. The JavaScript engine
 (`amd/src/engine/scan.js`) and the PHP engine of `qtype_plclab` (`classes/local/engine.php`) both follow it, and every
@@ -178,3 +178,37 @@ unique address.
 `constraints.allowed` lists the instructions the student may use (all when missing), `constraints.maxRungs` the largest
 number of rungs, and `constraints.locked` the zero-based indexes of rungs the student may not change. The editor
 enforces them while editing; the verifier enforces them again on the server.
+
+## Process models (phase D)
+
+A program may name a physical process in `"process": {"type": "tank", "params": {...}}`. Every process model runs in
+fixed-point integer arithmetic (never `float`) using division truncated toward zero (`trunc`), so the JavaScript engine
+(`amd/src/engine/process/`) and the PHP engine (`qtype_plclab/classes/local/process.php`) produce identical numbers.
+
+### Closed-loop scan cycle
+
+For each scan `k` starting at virtual time `t = k * scanMs`:
+
+1. Apply any scenario events with `event.t <= t` to the external/operator inputs.
+2. Read `sensors()` from the current process state and copy them into the PLC input image for every matching `I` or `IW`
+   tag present in the program.
+3. Run one PLC scan (`scan()`), updating `Q` and `QW` outputs.
+4. Step the process by `scanMs` milliseconds with the PLC outputs (`Q`, `QW`) and external/operator inputs merged into
+   one integer map: `step(inputs, scanMs)`.
+5. Record the snapshot: all PLC tags, block values (`NAME`, `NAME.ET`, `NAME.CV`), and all process state fields.
+
+### Process types
+
+All rates are in state units per second and advance by `trunc(rate * dtMs / 1000)` per scan.
+
+| Type | State fields | Sensors written to PLC (`I`/`IW`) | Actuators / external inputs |
+|---|---|---|---|
+| `tank` | `level` (0..10000), `overflow`, `pumpOn`, `valveOn` | `LOW` (`level >= lowAt`), `HIGH` (`level >= highAt`), `LEVEL` (`trunc(level * 4095 / 10000)`) | `PUMP`, `VALVE`, `DRAIN` |
+| `parking` | `cars`, `gatePos` (0..1000), `entryPulse`, `exitPulse`, `collision`, `gateCmd`, `fullLamp`, `freeLamp` | `SENS_IN`, `SENS_OUT`, `GATE_OPEN`, `GATE_CLOSED` | `GATE`, `FULL`, `FREE`, `CAR_IN`, `CAR_OUT` |
+| `traffic` | `carRed`, `carYellow`, `carGreen`, `pedRed`, `pedGreen`, `pedRequest`, `conflict`, `pedWaitMs`, `greenMs` | (none; `PED_BTN` is an operator input) | `CAR_R`, `CAR_Y`, `CAR_G`, `PED_R`, `PED_G`, `PED_BTN` |
+| `packing` | `itemPos` (0..1000), `inBox`, `boxesDone`, `pusherPos` (0..1000), `beltOn`, `pusherOn`, `jam` | `ITEM_SENS`, `PUSH_EXT`, `PUSH_RET` | `BELT`, `PUSHER` |
+| `garage` | `pos` (0..1000), `motorOpen`, `motorClose`, `obstacle`, `interlockFault`, `hitObstacle`, `fault` | `LS_OPEN`, `LS_CLOSED` | `OPEN_M`, `CLOSE_M`, `LAMP`, `PHOTO` |
+| `heater` | `temp` (0..10000, hundredths of °C), `heaterOn`, `coolerOn`, `alarmOn`, `overtemp` | `TEMP` (`trunc(temp * 4095 / 10000)`) | `HEATER`, `FAN`, `ALARM`, `DOOR_OPEN` |
+| `conveyor` | `pos1`, `pos2` (-1 or 0..1000), `completed`, `belt1On`, `belt2On`, `estop`, `dropped`, `estopViolation` | `S1`, `S2`, `S3` | `BELT1`, `BELT2`, `ESTOP`, `FEED` |
+
+Unknown process types or non-integer parameters are rejected by `validate()`.

@@ -3,9 +3,10 @@
 Plan: `docs/moodle-plclab/PLAN-00-plclab.md` in the codelabedu workspace. A finished item is deleted here and written to
 CHANGELOG. Code, README and CHANGELOG are English; every new string goes to `en`, `sr_lt` and `sr_cr`.
 
-## Next: phase D (0.5.0)
+## Next: phase E (0.6.0)
 
-- Process scenes (tank, car park, traffic light, packing, garage door, heater, conveyor), see the plan.
+- Hardware wiring exercises (24 VDC / 230 VAC power, NO/NC buttons, NPN/PNP sensors, relay/transistor outputs, 0-10 V
+  and 4-20 mA analogue sensors), see the plan.
 
 ## Open from phase C
 

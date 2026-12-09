@@ -27,8 +27,11 @@ import {
     validate, doubleCoils, LEAVES, BLOCK_TYPES, BLOCK_OF, WORD_SLOTS, isWordKind, isWordAddr, ANALOG_MAX,
 } from '../engine/program';
 import {compile, createState, scan} from '../engine/scan';
+import {createProcess} from '../engine/process/models';
+import {readOutputs} from '../engine/process/closedloop';
 import * as Edit from '../engine/edit';
 import {renderRung, updateFlow, updateBlocks, leafElement} from './ladder';
+import {renderScene, updateScene} from './scene';
 import {Trace, drawTiming, readout, LABEL_W, PLOT_W} from './timing';
 import {History} from './history';
 import {PRESETS, findPreset} from './presets';
@@ -110,6 +113,7 @@ export class Workspace {
         this.windowMs = 10000;
         this.cursor = null;
         this.trace = null;
+        this.process = null;
         this.ready = this.render().catch(Notification.exception);
     }
 
@@ -188,6 +192,9 @@ export class Workspace {
         }
         this.program = Edit.prepare(program);
         this.tagName = '';
+        this.switches = {};
+        this.pushes = {};
+        this.analog = {};
         await this.show();
     }
 
@@ -209,8 +216,10 @@ export class Workspace {
         const token = ++this.token;
         this.compiled = compile(this.program);
         this.state = createState(this.compiled);
+        this.process = this.program.process ? createProcess(this.program.process) : null;
         this.trace = new Trace(this.compiled);
         this.cursor = null;
+        this.renderSceneBox();
         this.buildLadder();
         this.fillTagSelect();
         this.showWarnings();
@@ -219,6 +228,22 @@ export class Workspace {
             this.applySelection(false);
             this.refresh();
             this.updateButtons();
+        }
+    }
+
+    /**
+     * Render or hide the process scene region for the current program.
+     */
+    renderSceneBox() {
+        const box = this.region('scene');
+        if (!box) {
+            return;
+        }
+        if (this.process && this.simulate) {
+            renderScene(box, this.process, this.switches);
+        } else {
+            box.hidden = true;
+            box.replaceChildren();
         }
     }
 
@@ -401,9 +426,13 @@ export class Workspace {
         if (!this.program) {
             return;
         }
-        const inputs = this.effectiveInputs();
+        const ext = this.effectiveInputs();
         for (let i = 0; i < count; i++) {
+            const inputs = this.process ? {...ext, ...this.process.sensors()} : ext;
             scan(this.compiled, this.state, inputs);
+            if (this.process) {
+                this.process.step({...ext, ...readOutputs(this.compiled, this.state)}, this.compiled.scanMs);
+            }
             this.trace.record(this.state);
         }
         this.refresh();
@@ -420,6 +449,9 @@ export class Workspace {
         updateBlocks(this.region('ladder'), this.compiled.blocks, this.state.blocks);
         this.refreshBlockRows();
         this.refreshTiming();
+        if (this.process && this.region('scene')) {
+            updateScene(this.region('scene'), this.process, this.switches);
+        }
         this.root.querySelectorAll('tr[data-tag] .plclab-value').forEach((cell) => {
             const tag = cell.closest('tr').getAttribute('data-tag');
             const index = this.compiled.index[tag];
@@ -564,6 +596,9 @@ export class Workspace {
             return;
         }
         this.state = createState(this.compiled);
+        if (this.process) {
+            this.process.reset();
+        }
         this.trace = new Trace(this.compiled);
         this.cursor = null;
         this.carry = 0;
@@ -729,9 +764,26 @@ export class Workspace {
             deltag: () => this.removeTagOp(target.getAttribute('data-tag')),
             delblock: () => this.removeBlockOp(target.getAttribute('data-block')),
             timingfollow: () => this.moveCursor(null),
+            scenetoggle: () => this.toggleSceneSwitch(target.getAttribute('data-tag')),
         };
         if (handlers[action]) {
             Promise.resolve(handlers[action]()).catch(Notification.exception);
+        }
+    }
+
+    /**
+     * Toggle an input switch from a process scene control button and sync the monitor checkbox.
+     *
+     * @param {string} tag input tag name
+     */
+    toggleSceneSwitch(tag) {
+        this.switches[tag] = !this.switches[tag];
+        const box = this.root.querySelector(`input[data-action="switch"][data-tag="${tag}"]`);
+        if (box) {
+            box.checked = this.switches[tag];
+        }
+        if (this.process && this.region('scene')) {
+            updateScene(this.region('scene'), this.process, this.switches);
         }
     }
 
@@ -749,6 +801,9 @@ export class Workspace {
             this.insertMode = target.value;
         } else if (action === 'switch') {
             this.switches[target.getAttribute('data-tag')] = target.checked;
+            if (this.process && this.region('scene')) {
+                updateScene(this.region('scene'), this.process, this.switches);
+            }
         } else if (action === 'speed') {
             this.speed = Number(target.value);
         } else if (action === 'window') {

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 - 2026-12-09 (alpha)
+- Seven fixed-point integer process models in `engine/process/models.js` behind a stable `step(inputs, dtMs) -> state`
+  interface (reusable by ControlLab): tank, car park, traffic light, box packing, garage door, chamber heater, and
+  two-stage conveyor belt. Closed-loop runner in `engine/process/closedloop.js`; rules documented in `docs/SEMANTICS.md`.
+- Animated SVG process scenes (`ui/scene.js`) with live sensor indicators, moving actuators, fault warnings, and
+  interactive controls (manual drain, car entry/exit, pedestrian button, photocell obstacle, chamber door, emergency stop)
+  coupled directly to the PLC scan cycle.
+- Seven process exercises (`p21_tank` through `p27_conveyor`) under the new "Process scenes" preset group.
+- 14 closed-loop golden cases in `tests/golden/process-cases.json` verified identically in JavaScript and PHP, plus unit
+  tests for all 7 process presets and browser test `devtools/cdp-plclab-d.mjs`.
+
 ## 0.4.0 - 2026-12-10 (alpha)
 - Word values: INT tags with word addresses (IW analogue input 0 to 4095, QW analogue output, MW marker word), 16 bit with
   wrap-around. Comparisons (equal, not equal, greater, greater or equal, less, less or equal), ADD, SUB, MUL, DIV, MOD,

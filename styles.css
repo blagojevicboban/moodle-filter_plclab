@@ -367,3 +367,161 @@
     display: inline-block;
     width: 6rem;
 }
+
+.plclab-scene {
+    margin: 0.5rem 0;
+    padding: 0.5rem;
+    border: 1px solid #ced4da;
+    border-radius: 0.25rem;
+    background: #f8f9fa;
+}
+
+.plclab-scene[hidden] {
+    display: none;
+}
+
+.plclab-scene-head {
+    font-weight: bold;
+    font-size: 0.95rem;
+    margin-bottom: 0.25rem;
+    color: #212529;
+}
+
+.plclab-scene-svg {
+    display: block;
+    width: 100%;
+    max-width: 560px;
+    height: auto;
+    margin: 0 auto;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+}
+
+.plclab-scene-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.plclab-scene-btn {
+    min-height: 2.25rem;
+}
+
+.plclab-sc-frame {
+    fill: #f1f3f5;
+    stroke: #495057;
+    stroke-width: 2;
+}
+
+.plclab-sc-pipe {
+    stroke: #6c757d;
+    stroke-width: 5;
+    stroke-linecap: round;
+}
+
+.plclab-sc-mark {
+    stroke: #adb5bd;
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+}
+
+.plclab-sc-water {
+    fill: #339af0;
+}
+
+.plclab-sc-heat {
+    fill: #f03e3e;
+}
+
+.plclab-sc-door {
+    fill: #868e96;
+    stroke: #343a40;
+    stroke-width: 1.5;
+}
+
+.plclab-sc-beam {
+    stroke: #2f9e44;
+    stroke-width: 3;
+    stroke-dasharray: 6 4;
+}
+
+.plclab-sc-beam.plclab-sc-red {
+    stroke: #e03131;
+}
+
+.plclab-sc-arm {
+    stroke: #e03131;
+    stroke-width: 6;
+    stroke-linecap: round;
+}
+
+.plclab-sc-housing {
+    fill: #212529;
+    stroke: #495057;
+    stroke-width: 2;
+}
+
+.plclab-sc-lens {
+    fill: #495057;
+    stroke: #adb5bd;
+    stroke-width: 1.5;
+}
+
+.plclab-sc-act,
+.plclab-sc-lamp {
+    fill: #dee2e6;
+    stroke: #495057;
+    stroke-width: 2;
+}
+
+.plclab-sc-slot {
+    fill: #e9ecef;
+    stroke: #adb5bd;
+    stroke-width: 1.5;
+}
+
+.plclab-sc-car {
+    fill: #1c7ed6;
+    stroke: #1864ab;
+}
+
+.plclab-sc-item {
+    fill: #f59f00;
+    stroke: #e67700;
+    stroke-width: 1.5;
+}
+
+.plclab-sc-on {
+    fill: #2f9e44;
+}
+
+.plclab-sc-red {
+    fill: #e03131;
+}
+
+.plclab-sc-yellow {
+    fill: #f59f00;
+}
+
+.plclab-sc-txt {
+    font-size: 12px;
+    font-family: sans-serif;
+    fill: #212529;
+}
+
+.plclab-sc-big {
+    font-size: 18px;
+    font-weight: bold;
+    font-family: monospace;
+    fill: #212529;
+}
+
+.plclab-sc-warn {
+    font-size: 13px;
+    font-weight: bold;
+    font-family: sans-serif;
+    fill: #c92a2a;
+}

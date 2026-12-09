@@ -25,6 +25,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {validateProcess} from './process/models';
+
 export const SCHEMA = 'plclab-v1';
 
 /** Leaf instructions known to the current phase of the plugin: kind -> role. */
@@ -83,21 +85,15 @@ const ADDRESS = {BOOL: /^[IQM]\d+\.[0-7]$/, INT: /^(?:IW|QW|MW)\d+$/};
 export const isWordAddr = (addr) => addr.charAt(1) === 'W';
 
 /**
- * Validate a program. Returns null when it is valid, otherwise a short English description of the first problem.
+ * Validate the tags of a program and return a map of tag name -> address, or a short problem string.
  *
- * @param {*} program parsed JSON
- * @returns {(string|null)}
+ * @param {object[]} tags program.tags
+ * @returns {(Map<string, string>|string)}
  */
-export function validate(program) {
-    if (!program || typeof program !== 'object' || program.schema !== SCHEMA) {
-        return 'schema';
-    }
-    if (!Array.isArray(program.tags) || !Array.isArray(program.rungs)) {
-        return 'structure';
-    }
+function validateTags(tags) {
     const names = new Map();
     const addresses = new Set();
-    for (const tag of program.tags) {
+    for (const tag of tags) {
         if (!tag || typeof tag.name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(tag.name)) {
             return 'tag name';
         }
@@ -114,6 +110,26 @@ export function validate(program) {
         addresses.add(tag.addr);
         names.set(tag.name, tag.addr);
     }
+    return names;
+}
+
+/**
+ * Validate a program. Returns null when it is valid, otherwise a short English description of the first problem.
+ *
+ * @param {*} program parsed JSON
+ * @returns {(string|null)}
+ */
+export function validate(program) {
+    if (!program || typeof program !== 'object' || program.schema !== SCHEMA) {
+        return 'schema';
+    }
+    if (!Array.isArray(program.tags) || !Array.isArray(program.rungs)) {
+        return 'structure';
+    }
+    const names = validateTags(program.tags);
+    if (typeof names === 'string') {
+        return names;
+    }
     const blocks = validateBlocks(program.blocks, names);
     if (typeof blocks === 'string') {
         return blocks;
@@ -121,6 +137,10 @@ export function validate(program) {
     const constraints = validateConstraints(program.constraints);
     if (constraints !== null) {
         return constraints;
+    }
+    const processProblem = validateProcess(program.process);
+    if (processProblem !== null) {
+        return processProblem;
     }
     const used = new Set();
     for (let i = 0; i < program.rungs.length; i++) {
