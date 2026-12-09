@@ -21,7 +21,8 @@
     editor it also lets the user add and delete tags. The values are updated by JavaScript after every scan.
 
     Context variables required for this template:
-    * tags - array of tags: name, addr, type, isInput, on, deletable, switchLabel, pushLabel, deleteLabel
+    * tags - array of tags: name, addr, type, isInput, isAnalogIn, analog, analogMax, analogLabel, on, deletable,
+      switchLabel, pushLabel, deleteLabel
     * editable - bool, show the add tag form and the delete buttons
     * uniq - string, unique suffix for element ids
     * areas - array of {value, label} for the area menu of the add tag form
@@ -34,12 +35,12 @@
         "editable": true,
         "uniq": "x1y2z3",
         "tags": [
-            {"name": "START", "addr": "I0.0", "type": "BOOL", "isInput": true, "on": false, "deletable": false,
+            {"name": "START", "addr": "I0.0", "type": "BOOL", "isInput": true, "isAnalogIn": false, "on": false, "deletable": false,
                 "switchLabel": "Switch START", "pushLabel": "Push button START", "deleteLabel": "Delete tag START"},
             {"name": "MOTOR", "addr": "Q0.0", "type": "BOOL", "isInput": false, "on": false, "deletable": true,
                 "switchLabel": "", "pushLabel": "", "deleteLabel": "Delete tag MOTOR"}
         ],
-        "areas": [{"value": "I", "label": "Input (I)"}, {"value": "Q", "label": "Output (Q)"}],
+        "areas": [{"value": "I", "label": "Input (I)"}, {"value": "IW", "label": "Analogue input (IW)"}],
         "hasBlocks": true,
         "blocks": [
             {"name": "T1", "type": "TON", "isCounter": false, "typeOptions": [], "pt": 3000, "hasPt2": false, "deletable": false,
@@ -73,6 +74,12 @@
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-action="push" data-tag="{{name}}"
                     aria-label="{{pushLabel}}">{{#str}} push, filter_plclab {{/str}}</button>
                 {{/isInput}}
+                {{#isAnalogIn}}
+                <input type="range" class="plclab-analog" min="0" max="{{analogMax}}" step="1" value="{{analog}}"
+                    data-action="analog" data-tag="{{name}}" aria-label="{{analogLabel}}">
+                <input type="number" class="form-control form-control-sm plclab-analog-number" min="0" max="{{analogMax}}" step="1"
+                    value="{{analog}}" data-action="analog" data-tag="{{name}}" aria-label="{{analogLabel}}">
+                {{/isAnalogIn}}
                 {{#deletable}}
                 <button type="button" class="btn btn-sm btn-outline-danger" data-action="deltag" data-tag="{{name}}"
                     aria-label="{{deleteLabel}}" title="{{deleteLabel}}">&times;</button>

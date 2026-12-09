@@ -24,7 +24,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {LEAVES, BLOCK_TYPES, MAX_COUNT} from './program';
+import {LEAVES, BLOCK_TYPES, MAX_COUNT, WORD_SLOTS, isWordKind, isWordAddr, ANALOG_MAX} from './program';
 
 export const DEFAULT_SCAN_MS = 10;
 
@@ -58,6 +58,9 @@ export function compile(program) {
         if (key === 'p' || key === 'n') {
             leaf.edge = edges++;
         }
+        if (isWordKind(key)) {
+            leaf.args = name.map(resolveOperand(index, bindex));
+        }
         return leaf;
     };
     const rungs = program.rungs.map((rung) => build(rung.logic));
@@ -65,6 +68,24 @@ export function compile(program) {
         program.meta.scanMs : DEFAULT_SCAN_MS;
     return {tags: program.tags, index, blocks, bindex, rungs, nodes, edges, scanMs};
 }
+
+/**
+ * Resolve an operand of a word instruction once, at compile time.
+ *
+ * @param {Object<string, number>} index tag positions
+ * @param {Object<string, number>} bindex block positions
+ * @returns {function(*): object} {c: literal} | {t: tag position} | {b: block position, f: 'et' or 'cv'}
+ */
+const resolveOperand = (index, bindex) => (op) => {
+    if (typeof op === 'number') {
+        return {c: op};
+    }
+    if (op in index) {
+        return {t: index[op]};
+    }
+    const field = /^(.+)\.(ET|CV)$/.exec(op);
+    return {b: bindex[field[1]], f: field[2].toLowerCase()};
+};
 
 /**
  * A fresh run: every tag 0, time 0, no scan done yet.
@@ -198,6 +219,112 @@ function stepCounter(node, power, state) {
 }
 
 /**
+ * Wrap a number into the range of a 16 bit INT tag (two's complement).
+ *
+ * @param {number} value integer
+ * @returns {number}
+ */
+const wrap16 = (value) => (((value + 32768) % 65536) + 65536) % 65536 - 32768;
+
+/**
+ * Integer division that truncates toward zero, exact for the operand sizes of PLCLab.
+ *
+ * @param {number} a dividend
+ * @param {number} b divisor, not 0
+ * @returns {number}
+ */
+const trunc = (a, b) => (a - (a % b)) / b + 0;
+
+/**
+ * The value of an operand of a word instruction.
+ *
+ * @param {object} op resolved operand
+ * @param {object} state run state
+ * @returns {number}
+ */
+function readOperand(op, state) {
+    if (op.t !== undefined) {
+        return state.values[op.t];
+    }
+    return op.b !== undefined ? state.blocks[op.b][op.f] : op.c;
+}
+
+const COMPARE = {
+    eq: (a, b) => a === b, ne: (a, b) => a !== b, gt: (a, b) => a > b, ge: (a, b) => a >= b, lt: (a, b) => a < b,
+    le: (a, b) => a <= b,
+};
+
+/**
+ * Evaluate a math instruction. Division and modulo by zero do nothing and stop the power.
+ *
+ * @param {string} kind add, sub, mul, div or mod
+ * @param {number} a first operand
+ * @param {number} b second operand
+ * @returns {(number|null)} the result, or null when it cannot be computed
+ */
+function calculate(kind, a, b) {
+    switch (kind) {
+        case 'add':
+            return wrap16(a + b);
+        case 'sub':
+            return wrap16(a - b);
+        case 'mul':
+            return wrap16(a * b);
+        case 'div':
+            return b === 0 ? null : wrap16(trunc(a, b));
+        default:
+            return b === 0 ? null : wrap16(a % b + 0);
+    }
+}
+
+/**
+ * Scale a value linearly from an input range to an output range (integer maths, truncated toward zero). The value is
+ * limited to the input range first.
+ *
+ * @param {number[]} v src, dest (unused), inlo, inhi, outlo, outhi as numbers (slot 1 is ignored)
+ * @returns {(number|null)} the scaled value, or null when the input range is empty
+ */
+function scaleValue(v) {
+    const [src, , inlo, inhi, outlo, outhi] = v;
+    if (inlo === inhi) {
+        return null;
+    }
+    const x = Math.min(Math.max(src, Math.min(inlo, inhi)), Math.max(inlo, inhi));
+    return wrap16(outlo + trunc((x - inlo) * (outhi - outlo), inhi - inlo));
+}
+
+/**
+ * Evaluate a word instruction: a comparison passes the power when it holds; math, move and scale run when power
+ * arrives, write their destination tag and pass the power on (they stop it when they cannot be computed).
+ *
+ * @param {object} node compiled leaf
+ * @param {number} power incoming power
+ * @param {object} state run state
+ * @returns {number} outgoing power
+ */
+function stepWords(node, power, state) {
+    const role = LEAVES[node.kind];
+    const v = node.args.map((op) => readOperand(op, state));
+    if (role === 'compare') {
+        return power && COMPARE[node.kind](v[0], v[1]) ? 1 : 0;
+    }
+    if (!power) {
+        return 0;
+    }
+    let result;
+    if (role === 'math') {
+        result = calculate(node.kind, v[0], v[1]);
+    } else {
+        result = role === 'move' ? wrap16(v[0]) : scaleValue(v);
+    }
+    if (result === null) {
+        return 0;
+    }
+    state.values[node.args[WORD_SLOTS[role].indexOf('dest')].t] = result;
+    return 1;
+}
+
+/**
  * The value a contact reads: a tag, or the output of a block.
  *
  * @param {object} node compiled leaf
@@ -249,6 +376,9 @@ function evaluateLeaf(node, power, state) {
     if (role === 'contact') {
         return evaluateContact(node, power, state);
     }
+    if (node.args) {
+        return stepWords(node, power, state);
+    }
     const values = state.values;
     if (node.kind === 'coil') {
         values[node.tag] = power;
@@ -290,6 +420,20 @@ function evaluate(node, power, state) {
 }
 
 /**
+ * The value an input takes: 0 or 1 for a bit, 0 to 4095 for an analogue word.
+ *
+ * @param {string} addr address of the tag
+ * @param {*} value the value that was set
+ * @returns {number}
+ */
+function inputValue(addr, value) {
+    if (isWordAddr(addr)) {
+        return Math.min(Math.max(Math.trunc(Number(value)) || 0, 0), ANALOG_MAX);
+    }
+    return value ? 1 : 0;
+}
+
+/**
  * Run one scan. The inputs are written into the input image first; the first scan primes the edge memory so it
  * makes no edge.
  *
@@ -301,7 +445,7 @@ export function scan(compiled, state, inputs) {
     for (const name of Object.keys(inputs)) {
         const i = compiled.index[name];
         if (i !== undefined && compiled.tags[i].addr.charAt(0) === 'I') {
-            state.values[i] = inputs[name] ? 1 : 0;
+            state.values[i] = inputValue(compiled.tags[i].addr, inputs[name]);
         }
     }
     if (state.scans === 0) {

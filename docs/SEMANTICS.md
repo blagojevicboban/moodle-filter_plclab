@@ -1,4 +1,4 @@
-# PLCLab semantics (phases A and B)
+# PLCLab semantics (phases A, B and C)
 
 This file is the single source of truth for how a plclab-v1 program runs. The JavaScript engine
 (`amd/src/engine/scan.js`) and the PHP engine of `qtype_plclab` (`classes/local/engine.php`) both follow it, and every
@@ -107,9 +107,50 @@ rises at the fourth scan after the input, at 60 ms). Presets are 0 to 3 600 000 
 **Readable values.** A scenario check and the golden cases can read, besides the tags, the output of a block by its name,
 the elapsed time of a timer as `NAME.ET` and the count of a counter as `NAME.CV`.
 
+## Word values and word instructions (phase C)
+
+A program may have INT tags next to the BOOL tags: `{"name": "TEMP", "addr": "IW0", "type": "INT"}`. A word tag has the
+address `IW<n>` (analogue input), `QW<n>` (analogue output) or `MW<n>` (marker word), `n` a word number; a BOOL tag has a bit
+address and an INT tag a word address, never the other way round. All tags are 0 before the first scan.
+
+- **16 bit, wrapping.** An INT tag holds -32768 to 32767. A result outside the range wraps around as two's complement
+  (32767 + 1 gives -32768; 200 * 200 gives -25536), exactly as on a real 16 bit PLC.
+- **Analogue input.** An `IW` tag is 12 bit: the scenario or the slider sets 0 to 4095; the engine limits a value
+  outside the range to it. An `IW` tag is read only: no instruction may name it as a destination.
+- **Operands.** A word instruction has a list of operands. An operand is an integer literal (-3 600 000 to 3 600 000, so a
+  timer time in ms fits), an INT tag, or `NAME.ET` (elapsed time of a timer) or `NAME.CV` (count of a counter). Block values
+  are read as they are (not wrapped); a destination always wraps. A destination is an INT tag, not an `IW` tag.
+- **Where it runs.** A word instruction is a leaf like any other, evaluated in rung order in every scan. The result of a
+  write is seen at once by later instructions of the same scan, as for coils.
+
+| Instruction | Operands | Meaning | Output power |
+|---|---|---|---|
+| `eq` `ne` `gt` `ge` `lt` `le` | a, b | compare a with b | `in` AND the comparison holds |
+| `add` `sub` `mul` | a, b, dest | dest = a + b, a - b, a * b (wrapped) | `in` |
+| `div` | a, b, dest | dest = a / b, truncated toward zero | `in`, 0 when b = 0 |
+| `mod` | a, b, dest | dest = a - b * (a / b): the sign follows a | `in`, 0 when b = 0 |
+| `mov` | src, dest | dest = src (wrapped) | `in` |
+| `scale` | src, dest, inlo, inhi, outlo, outhi | see below | `in`, 0 when inlo = inhi |
+
+A comparison passes the power when it holds and is the word counterpart of a contact. The other instructions do their work
+only when power reaches them, in every scan while it does (an `add` in a rung with a level contact adds in every scan; use a
+`p` edge contact to add once per press). They pass the power on, so a rung may go on with a coil.
+
+- **Division by zero.** `div` or `mod` with b = 0 writes nothing, leaves the destination as it is and does not pass the
+  power: the rung's coil falls. There is no fault state.
+- **SCALE.** `dest = outlo + trunc((x - inlo) * (outhi - outlo) / (inhi - inlo))` with `x` = src limited to the range between
+  `inlo` and `inhi`; `trunc` goes toward zero, so a falling output range truncates toward zero too (4095 with the range
+  0..4095 to 100..0: 1000 gives 100 - 24 = 76). The result is wrapped. With `inlo` = `inhi` nothing is written and the power stops.
+  Typical use: 0..4095 to 0..100 (percent) or to 4..20 (mA scale).
+- **Edge contacts and bit instructions on word tags.** `no`, `nc`, `p`, `n`, coils, `set` and `reset` take BOOL tags only
+  (`not a bit tag X` otherwise). A comparison is the way to test a word.
+- **Timing diagram.** It draws bit tags and block outputs; word values are read in the tag monitor.
+
+Readable values: a scenario check and the golden cases can read word tags by name too; the values are integers.
+
 ## Scenario
 
-A scenario is a time script of input changes:
+A scenario is a time script of input changes (a bit input takes 0 or 1, an analogue word 0 to 4095):
 
 ```json
 { "events": [ { "t": 0, "set": { "START": 0 } }, { "t": 100, "set": { "START": 1 } } ], "duration": 500 }
@@ -124,7 +165,7 @@ An `output_at` check looks at the state **after** the scan that starts at time `
 
 ## Numbers
 
-All values are integers. Phase A has only BOOL tags. The analogue input (phase C) is 12 bit (0 to 4095). Process models
+All values are integers. BOOL tags are 0 or 1; INT tags are 16 bit (see "Word values" above). Process models
 use fixed point, never `float`, so the JavaScript and PHP engines give the same result.
 
 ## Addresses

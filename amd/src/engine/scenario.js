@@ -15,7 +15,7 @@
 
 /**
  * Scenarios: a time script of input changes run over a program, and the states it produces.
- * A scenario is {events: [{t, set: {TAG: 0|1}}], duration}; see docs/SEMANTICS.md.
+ * A scenario is {events: [{t, set: {TAG: 0|1, WORD: 0..4095}}], duration}; see docs/SEMANTICS.md.
  *
  * @module     filter_plclab/engine/scenario
  * @copyright  2026 Boban Blagojević
@@ -23,8 +23,23 @@
  */
 
 import {compile, createState, scan, snapshot} from './scan';
+import {isWordAddr, ANALOG_MAX} from './program';
 
 export const MAX_SCANS = 20000;
+
+/**
+ * Whether a value may be set on an input: 0 or 1 for a bit, an integer from 0 to 4095 for an analogue word.
+ *
+ * @param {string} addr address of the input tag
+ * @param {*} value the value
+ * @returns {boolean}
+ */
+function valueFits(addr, value) {
+    if (isWordAddr(addr)) {
+        return Number.isInteger(value) && value >= 0 && value <= ANALOG_MAX;
+    }
+    return value === 0 || value === 1;
+}
 
 /**
  * Validate a scenario for a program. Returns null when valid, otherwise a short English description.
@@ -37,8 +52,7 @@ export function validateScenario(program, scenario) {
     if (!scenario || typeof scenario !== 'object' || !Array.isArray(scenario.events)) {
         return 'scenario';
     }
-    const inputs = new Set(program.tags.filter((tag) => tag.addr.charAt(0) === 'I').map((tag) => tag.name));
-    const known = new Set(program.tags.map((tag) => tag.name));
+    const inputs = new Map(program.tags.filter((tag) => tag.addr.charAt(0) === 'I').map((tag) => [tag.name, tag.addr]));
     for (let i = 0; i < scenario.events.length; i++) {
         const event = scenario.events[i];
         if (!event || !Number.isInteger(event.t) || event.t < 0 || !event.set || typeof event.set !== 'object' ||
@@ -46,10 +60,10 @@ export function validateScenario(program, scenario) {
             return 'scenario event ' + (i + 1);
         }
         for (const name of Object.keys(event.set)) {
-            if (!known.has(name) || !inputs.has(name)) {
+            if (!inputs.has(name)) {
                 return 'scenario tag ' + name;
             }
-            if (event.set[name] !== 0 && event.set[name] !== 1) {
+            if (!valueFits(inputs.get(name), event.set[name])) {
                 return 'scenario value ' + name;
             }
         }

@@ -322,3 +322,48 @@
         stroke: #495057;
     }
 }
+
+.plclab-kind-gap {
+    margin-left: 0.75rem;
+}
+
+.plclab-operands {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    margin: 0.5rem 0;
+    padding: 0.5rem;
+    border: 1px solid #ced4da;
+    border-radius: 0.25rem;
+}
+
+.plclab-operands[hidden] {
+    display: none;
+}
+
+.plclab-operands-legend {
+    margin-right: 0.5rem;
+    font-size: 0.9rem;
+    font-weight: bold;
+}
+
+.plclab-operand-label {
+    margin: 0;
+}
+
+.plclab-operands .plclab-operand {
+    display: inline-block;
+    width: 9rem;
+}
+
+.plclab-analog {
+    width: 9rem;
+    min-height: 2.75rem;
+    vertical-align: middle;
+}
+
+.plclab-tags .plclab-analog-number {
+    display: inline-block;
+    width: 6rem;
+}

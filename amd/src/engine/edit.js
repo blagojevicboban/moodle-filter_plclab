@@ -22,9 +22,12 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {LEAVES, BLOCK_TYPES, BLOCK_OF, MAX_BLOCKS, validate} from './program';
+import {LEAVES, BLOCK_TYPES, BLOCK_OF, MAX_BLOCKS, WORD_SLOTS, validate, isWordAddr} from './program';
 
-const AREAS = ['I', 'Q', 'M'];
+const AREAS = ['I', 'Q', 'M', 'IW', 'QW', 'MW'];
+const MAX_WORDS = 32;
+/** The default second operand by role: compare with 0, add 1. */
+const LITERALS = {compare: 0, math: 1};
 
 /**
  * Deep copy of a JSON-like value.
@@ -358,6 +361,11 @@ export function usedTags(program) {
     const walk = (node) => {
         if (isList(node)) {
             node[listKey(node)].forEach(walk);
+        } else if (Array.isArray(Object.values(node)[0])) {
+            Object.values(node)[0].forEach((op) => {
+                // NAME.ET and NAME.CV use the block NAME.
+                used.add(typeof op === 'string' ? op.replace(/\.(ET|CV)$/, '') : op);
+            });
         } else {
             used.add(Object.values(node)[0]);
         }
@@ -370,11 +378,19 @@ export function usedTags(program) {
  * The first free address of an area, for example I0.3.
  *
  * @param {object} program program
- * @param {string} area I, Q or M
- * @returns {(string|null)} null when the area is full (64 bytes)
+ * @param {string} area I, Q, M (bits) or IW, QW, MW (words)
+ * @returns {(string|null)} null when the area is full (64 bytes, 32 words)
  */
 export function nextAddress(program, area) {
     const taken = new Set(program.tags.map((tag) => tag.addr));
+    if (area.length === 2) {
+        for (let i = 0; i < MAX_WORDS; i++) {
+            if (!taken.has(area + i)) {
+                return area + i;
+            }
+        }
+        return null;
+    }
     for (let i = 0; i < 64 * 8; i++) {
         const addr = area + Math.floor(i / 8) + '.' + (i % 8);
         if (!taken.has(addr)) {
@@ -385,11 +401,11 @@ export function nextAddress(program, area) {
 }
 
 /**
- * Add a BOOL tag in an area with the first free address.
+ * Add a tag (BOOL, or INT in a word area) with the first free address.
  *
  * @param {object} program program
  * @param {string} name tag name
- * @param {string} area I, Q or M
+ * @param {string} area I, Q, M, IW, QW or MW
  * @returns {(object|null)} the new program, or null when the name is not valid or taken, or the area is full
  */
 export function addTag(program, name, area) {
@@ -401,7 +417,7 @@ export function addTag(program, name, area) {
         return null;
     }
     const next = clone(program);
-    next.tags.push({name, addr, type: 'BOOL'});
+    next.tags.push({name, addr, type: area.length === 2 ? 'INT' : 'BOOL'});
     return next;
 }
 
@@ -536,6 +552,71 @@ export function removeBlock(program, name) {
     const next = clone(program);
     next.blocks = (next.blocks || []).filter((block) => block.name !== name);
     return next;
+}
+
+/**
+ * Change one operand of the word instruction at a path. Returns null when the result is not a valid program.
+ *
+ * @param {object} program program
+ * @param {number} r rung index
+ * @param {number[]} path the leaf
+ * @param {number} slot position of the operand
+ * @param {(number|string)} value a number, a word tag name or NAME.ET / NAME.CV
+ * @returns {(object|null)}
+ */
+export function setOperand(program, r, path, slot, value) {
+    const next = clone(program);
+    const node = nodeAt(next.rungs[r].logic, path);
+    const key = node ? Object.keys(node)[0] : null;
+    if (!key || !Array.isArray(node[key])) {
+        return null;
+    }
+    node[key][slot] = value;
+    return validate(next) === null ? next : null;
+}
+
+/**
+ * The first free name for a new word tag: W1, W2, ...
+ *
+ * @param {object} program program
+ * @returns {string}
+ */
+function nextWordName(program) {
+    const taken = new Set([...program.tags.map((tag) => tag.name), ...(program.blocks || []).map((block) => block.name)]);
+    let i = 1;
+    while (taken.has('W' + i)) {
+        i++;
+    }
+    return 'W' + i;
+}
+
+/**
+ * Operands for a new word instruction: the first word tags of the program and 0 for a second value. When the program
+ * has no word tag that can be written, a marker word W1 (area MW) is added.
+ *
+ * @param {object} program program
+ * @param {string} kind word instruction (gt, add, mov, scale, ...)
+ * @returns {(object|null)} {program, operands}, or null when no word tag can be added
+ */
+export function defaultOperands(program, kind) {
+    let next = program;
+    const words = (list) => list.filter((tag) => isWordAddr(tag.addr));
+    if (!words(next.tags).some((tag) => tag.addr.charAt(0) !== 'I')) {
+        next = addTag(next, nextWordName(next), 'MW');
+        if (next === null) {
+            return null;
+        }
+    }
+    const readable = words(next.tags);
+    const target = words(next.tags).find((tag) => writable(tag));
+    const literal = {b: LITERALS[LEAVES[kind]] || 0, inlo: 0, inhi: 4095, outlo: 0, outhi: 100};
+    const operands = WORD_SLOTS[LEAVES[kind]].map((slot) => {
+        if (slot === 'dest') {
+            return target.name;
+        }
+        return slot === 'a' || slot === 'src' ? readable[0].name : literal[slot];
+    });
+    return {program: next, operands};
 }
 
 /**

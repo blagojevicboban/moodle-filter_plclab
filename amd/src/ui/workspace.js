@@ -23,7 +23,9 @@
 
 import Templates from 'core/templates';
 import Notification from 'core/notification';
-import {validate, doubleCoils, LEAVES, BLOCK_TYPES, BLOCK_OF} from '../engine/program';
+import {
+    validate, doubleCoils, LEAVES, BLOCK_TYPES, BLOCK_OF, WORD_SLOTS, isWordKind, isWordAddr, ANALOG_MAX,
+} from '../engine/program';
 import {compile, createState, scan} from '../engine/scan';
 import * as Edit from '../engine/edit';
 import {renderRung, updateFlow, updateBlocks, leafElement} from './ladder';
@@ -37,10 +39,12 @@ const KINDS = Object.keys(LEAVES);
 const SYMBOLS = {
     no: 'NO', nc: 'NC', p: 'P', n: 'N', coil: '( )', ncoil: '(/)', set: '(S)', reset: '(R)',
     ton: 'TON', tof: 'TOF', tp: 'TP', tonoff: 'TON/OF', blink: 'BLK', ctu: 'CTU', ctd: 'CTD', cres: 'CRES',
+    eq: '=', ne: '<>', gt: '>', ge: '>=', lt: '<', le: '<=', add: '+', sub: '-', mul: '*', div: '/', mod: 'MOD', mov: 'MOV',
+    scale: 'SCL',
 };
 const COUNTER_TYPES = ['CTU', 'CTD', 'CTUD'];
 const MAX_FRAME_SCANS = 500;
-const AREAS = ['I', 'Q', 'M'];
+const AREAS = ['I', 'Q', 'M', 'IW', 'QW', 'MW'];
 
 let counter = 0;
 
@@ -99,6 +103,7 @@ export class Workspace {
         this.tagName = '';
         this.switches = {};
         this.pushes = {};
+        this.analog = {};
         this.token = 0;
         this.speed = 1;
         this.carry = 0;
@@ -131,7 +136,14 @@ export class Workspace {
             simulate: this.simulate,
             uniq: 'u' + (++counter),
             presetGroups: presetGroups(preset),
-            kinds: KINDS.map((kind, i) => ({kind, symbol: SYMBOLS[kind], label: t('instr_' + kind), key: String(i + 1)})),
+            kinds: KINDS.map((kind, i) => ({
+                kind,
+                symbol: SYMBOLS[kind],
+                label: t('instr_' + kind),
+                key: i < 8 ? String(i + 1) : '',
+                gap: i > 0 && LEAVES[kind] !== LEAVES[KINDS[i - 1]] && (isWordKind(kind) || LEAVES[kind] === 'timer' ||
+                    LEAVES[kind] === 'coil' && !isCoil(KINDS[i - 1])),
+            })),
         });
         Templates.replaceNodeContents(this.root, html.html, html.js);
         this.uniq = 'u' + counter;
@@ -145,6 +157,7 @@ export class Workspace {
     bind() {
         this.root.addEventListener('click', (e) => this.onClick(e));
         this.root.addEventListener('change', (e) => this.onChange(e));
+        this.root.addEventListener('input', (e) => this.onInput(e));
         this.root.addEventListener('keydown', (e) => this.onKeydown(e));
         this.root.addEventListener('keyup', (e) => this.onKeyup(e));
         this.root.addEventListener('pointerdown', (e) => this.onPointer(e, 1));
@@ -331,7 +344,11 @@ export class Workspace {
                 name: tag.name,
                 addr: tag.addr,
                 type: tag.type,
-                isInput: tag.addr.charAt(0) === 'I',
+                isInput: tag.addr.charAt(0) === 'I' && !isWordAddr(tag.addr),
+                isAnalogIn: tag.addr.charAt(0) === 'I' && isWordAddr(tag.addr),
+                analog: this.analog[tag.name] || 0,
+                analogMax: ANALOG_MAX,
+                analogLabel: t('analogof', tag.name),
                 on: Boolean(this.switches[tag.name]),
                 deletable: this.editable && !used.has(tag.name),
                 switchLabel: t('switchof', tag.name),
@@ -366,7 +383,9 @@ export class Workspace {
     effectiveInputs() {
         const inputs = {};
         this.program.tags.forEach((tag) => {
-            if (tag.addr.charAt(0) === 'I') {
+            if (isWordAddr(tag.addr)) {
+                inputs[tag.name] = this.analog[tag.name] || 0;
+            } else if (tag.addr.charAt(0) === 'I') {
                 inputs[tag.name] = this.switches[tag.name] || this.pushes[tag.name] ? 1 : 0;
             }
         });
@@ -403,9 +422,10 @@ export class Workspace {
         this.refreshTiming();
         this.root.querySelectorAll('tr[data-tag] .plclab-value').forEach((cell) => {
             const tag = cell.closest('tr').getAttribute('data-tag');
-            const value = this.state.values[this.compiled.index[tag]];
+            const index = this.compiled.index[tag];
+            const value = this.state.values[index];
             cell.textContent = String(value);
-            cell.classList.toggle('plclab-value-on', value === 1);
+            cell.classList.toggle('plclab-value-on', value === 1 && this.compiled.tags[index].type === 'BOOL');
         });
         const counterBox = this.region('counter');
         if (counterBox) {
@@ -647,6 +667,7 @@ export class Workspace {
         } else if (leaves.length > 0) {
             leaves[0].setAttribute('tabindex', '0');
         }
+        this.renderOperands();
         if (focus) {
             const target = leaf || (row && row.querySelector('.plclab-rung-label'));
             if (target) {
@@ -733,6 +754,10 @@ export class Workspace {
         } else if (action === 'window') {
             this.windowMs = Number(target.value) * 1000;
             this.refreshTiming();
+        } else if (action === 'operand') {
+            this.operandChanged(target).catch(Notification.exception);
+        } else if (action === 'analog') {
+            this.setAnalog(target);
         } else if (action === 'blockpreset' || action === 'blocktype') {
             this.blockChanged(target).catch(Notification.exception);
         } else if (target.getAttribute('data-region') === 'tagselect') {
@@ -914,6 +939,10 @@ export class Workspace {
             this.say(t('notag'));
             return null;
         }
+        if (isWordAddr(tag.addr)) {
+            this.say(t('bittagneeded'));
+            return null;
+        }
         if (isCoil(kind) && !Edit.writable(tag)) {
             this.say(t('coilinput'));
             return null;
@@ -936,7 +965,8 @@ export class Workspace {
             this.say(t('notallowed'));
             return;
         }
-        let tag = isBlockKind(kind) ? '' : this.tagFor(kind);
+        const wordKind = isWordKind(kind);
+        let tag = isBlockKind(kind) || wordKind ? '' : this.tagFor(kind);
         if (tag === null) {
             return;
         }
@@ -956,6 +986,18 @@ export class Workspace {
         }
         if (this.locked(rung)) {
             return;
+        }
+        if (wordKind) {
+            const made = Edit.defaultOperands(program, kind);
+            if (made === null) {
+                this.say(t('tagsfull'));
+                return;
+            }
+            if (made.program !== program) {
+                this.say(t('nowordtag'));
+            }
+            program = made.program;
+            tag = made.operands;
         }
         if (isBlockKind(kind)) {
             const chosen = Edit.blockFor(program, kind, this.tagName);
@@ -1044,6 +1086,9 @@ export class Workspace {
             return;
         }
         const kind = leaf.getAttribute('data-kind');
+        if (isWordKind(kind)) {
+            return;
+        }
         if (isBlockKind(kind)) {
             const block = (this.program.blocks || []).find((candidate) => candidate.name === name);
             const same = name === leaf.getAttribute('data-tag');
@@ -1058,6 +1103,104 @@ export class Workspace {
         }
         const result = Edit.replaceLeaf(this.program, rung, path, Edit.makeLeaf(kind, name));
         await this.commit(result.program, {rung, path: result.path});
+    }
+
+    /**
+     * Show the operand fields of the selected word instruction (comparison, arithmetic, MOV, SCALE).
+     */
+    renderOperands() {
+        const box = this.region('operands');
+        if (!box) {
+            return;
+        }
+        box.replaceChildren();
+        const {rung, path} = this.selection;
+        const node = path !== null && rung >= 0 ? Edit.nodeAt(this.program.rungs[rung].logic, path) : null;
+        const kind = node ? Object.keys(node)[0] : null;
+        box.hidden = !this.editable || !kind || !isWordKind(kind);
+        if (box.hidden) {
+            return;
+        }
+        const legend = document.createElement('span');
+        legend.className = 'plclab-operands-legend';
+        legend.textContent = t('operandsof') + ': ' + t('instr_' + kind);
+        box.setAttribute('aria-label', legend.textContent);
+        const list = document.createElement('datalist');
+        list.id = 'plclab-ops-' + this.uniq;
+        const names = this.program.tags.filter((tag) => isWordAddr(tag.addr)).map((tag) => tag.name);
+        (this.program.blocks || []).forEach((block) => {
+            names.push(block.name + (BLOCK_TYPES[block.type] === 'timer' ? '.ET' : '.CV'));
+        });
+        names.forEach((name) => {
+            const option = document.createElement('option');
+            option.value = name;
+            list.appendChild(option);
+        });
+        box.append(legend, list);
+        WORD_SLOTS[LEAVES[kind]].forEach((slot, i) => {
+            const id = 'plclab-op-' + this.uniq + '-' + i;
+            const label = document.createElement('label');
+            label.className = 'plclab-operand-label';
+            label.htmlFor = id;
+            label.textContent = t('op_' + slot);
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.id = id;
+            input.className = 'form-control form-control-sm plclab-operand';
+            input.setAttribute('list', list.id);
+            input.setAttribute('data-action', 'operand');
+            input.setAttribute('data-slot', i);
+            input.value = String(node[kind][i]);
+            input.disabled = Edit.isLocked(this.program, rung);
+            box.append(label, input);
+        });
+    }
+
+    /**
+     * An operand field of the selected instruction was changed.
+     *
+     * @param {Element} input the text field
+     * @returns {Promise<void>}
+     */
+    async operandChanged(input) {
+        const {rung, path} = this.selection;
+        const text = input.value.trim();
+        const value = /^-?\d+$/.test(text) ? Number(text) : text;
+        const next = rung >= 0 && path !== null ?
+            Edit.setOperand(this.program, rung, path, Number(input.getAttribute('data-slot')), value) : null;
+        if (next === null) {
+            this.say(t('operandinvalid'));
+            this.renderOperands();
+            return;
+        }
+        await this.commit(next, this.selection);
+    }
+
+    /**
+     * An analogue input slider or number field changed: take the value and keep the twin control in step.
+     *
+     * @param {Element} input the slider or number input
+     */
+    setAnalog(input) {
+        const name = input.getAttribute('data-tag');
+        const value = Math.min(Math.max(Math.trunc(Number(input.value)) || 0, 0), ANALOG_MAX);
+        this.analog[name] = value;
+        this.root.querySelectorAll('[data-action="analog"]').forEach((twin) => {
+            if (twin.getAttribute('data-tag') === name && twin !== input) {
+                twin.value = String(value);
+            }
+        });
+    }
+
+    /**
+     * Live input events: the analogue slider moves the input while it is dragged.
+     *
+     * @param {Event} e input event
+     */
+    onInput(e) {
+        if (e.target.getAttribute && e.target.getAttribute('data-action') === 'analog') {
+            this.setAnalog(e.target);
+        }
     }
 
     /**

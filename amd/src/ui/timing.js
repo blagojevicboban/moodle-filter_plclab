@@ -60,7 +60,9 @@ export class Trace {
     constructor(compiled) {
         this.scanMs = compiled.scanMs;
         this.rows = [
-            ...compiled.tags.map((tag, i) => ({name: tag.name, index: i, block: false})),
+            // Only bit tags are drawn as pulses; word tags have values, not levels.
+            ...compiled.tags.map((tag, i) => ({name: tag.name, index: i, block: false, bit: tag.type === 'BOOL'}))
+                .filter((row) => row.bit),
             ...compiled.blocks.map((block, i) => ({name: block.name, index: i, block: true, type: block.type})),
         ];
         this.samples = [];

@@ -27,6 +27,11 @@ import {t} from './strings';
 const NS = 'http://www.w3.org/2000/svg';
 const BOX_HALF = 26;
 const BOX_LABELS = {ton: 'TON', tof: 'TOF', tp: 'TP', tonoff: 'TOF/N', blink: 'BLINK', ctu: 'CTU', ctd: 'CTD', cres: 'RES'};
+const WORD_LABELS = {
+    eq: '=', ne: '<>', gt: '>', ge: '>=', lt: '<', le: '<=', add: '+', sub: '-', mul: '*', div: '/', mod: 'MOD', mov: 'MOV',
+    scale: 'SCALE',
+};
+const MAX_TEXT = 15;
 const LEAF_W = 104;
 const LEAF_H = 64;
 const WIRE_Y = 32;
@@ -99,6 +104,48 @@ function wire(parent, [x1, y1, x2, y2], src) {
 }
 
 /**
+ * Text of one resolved operand of a word instruction: a number, a tag name or NAME.ET / NAME.CV.
+ *
+ * @param {object} op resolved operand {c} | {t} | {b, f}
+ * @param {object} compiled compiled program
+ * @returns {string}
+ */
+function operandText(op, compiled) {
+    if (op.t !== undefined) {
+        return compiled.tags[op.t].name;
+    }
+    return op.b !== undefined ? compiled.blocks[op.b].name + '.' + op.f.toUpperCase() : String(op.c);
+}
+
+/**
+ * The text of a word instruction: two short lines for the leaf (top, bottom) and the full text for the label.
+ *
+ * @param {object} node compiled leaf with args
+ * @param {object} compiled compiled program
+ * @returns {{top: string, bottom: string, full: string}}
+ */
+export function wordText(node, compiled) {
+    const v = node.args.map((op) => operandText(op, compiled));
+    const kind = node.kind;
+    let top = v[0];
+    let bottom = '> ' + v[1];
+    if (WORD_LABELS[kind] && v.length === 2 && kind !== 'mov') {
+        bottom = v[1];
+    } else if (v.length === 3) {
+        top = v[0] + ', ' + v[1];
+        bottom = '> ' + v[2];
+    }
+    let full = kind.toUpperCase() + ' ' + v.join(', ');
+    if (v.length === 3) {
+        full = v[0] + ' ' + WORD_LABELS[kind] + ' ' + v[1] + ' > ' + v[2];
+    } else if (v.length === 2 && kind !== 'mov') {
+        full = v[0] + ' ' + WORD_LABELS[kind] + ' ' + v[1];
+    }
+    const cut = (text) => (text.length > MAX_TEXT ? text.slice(0, MAX_TEXT - 1) + '...' : text);
+    return {top: cut(top), bottom: cut(bottom), full};
+}
+
+/**
  * Draw the symbol of a leaf: contact bars or coil brackets with a letter.
  *
  * @param {SVGElement} g group of the leaf
@@ -107,9 +154,10 @@ function wire(parent, [x1, y1, x2, y2], src) {
 function symbol(g, node) {
     const cx = LEAF_W / 2;
     const y = WIRE_Y;
-    if (BOX_LABELS[node.kind]) {
+    const boxLabel = BOX_LABELS[node.kind] || WORD_LABELS[node.kind];
+    if (boxLabel) {
         g.appendChild(el('rect', {x: cx - BOX_HALF, y: y - 15, width: 2 * BOX_HALF, height: 30, rx: 3, 'class': 'plclab-sym'}));
-        g.appendChild(el('text', {x: cx, y: y + 4, 'text-anchor': 'middle', 'class': 'plclab-sym-text'}, BOX_LABELS[node.kind]));
+        g.appendChild(el('text', {x: cx, y: y + 4, 'text-anchor': 'middle', 'class': 'plclab-sym-text'}, boxLabel));
         return;
     }
     if (node.kind === 'coil' || node.kind === 'ncoil' || node.kind === 'set' || node.kind === 'reset') {
@@ -179,8 +227,12 @@ function drawLeaf(g, box, inSrc, where) {
     const node = box.node;
     const compiled = where.ctx.compiled;
     const block = node.block >= 0 ? compiled.blocks[node.block] : null;
-    const tag = block ? {name: block.name, addr: block.type} : compiled.tags[node.tag];
-    const half = BOX_LABELS[node.kind] ? BOX_HALF : 17;
+    const words = node.args ? wordText(node, compiled) : null;
+    let tag = block ? {name: block.name, addr: block.type} : compiled.tags[node.tag];
+    if (words) {
+        tag = {name: words.full, addr: words.bottom};
+    }
+    const half = BOX_LABELS[node.kind] || WORD_LABELS[node.kind] ? BOX_HALF : 17;
     wire(g, [0, WIRE_Y, LEAF_W / 2 - half, WIRE_Y], inSrc);
     wire(g, [LEAF_W / 2 + half, WIRE_Y, LEAF_W, WIRE_Y], node.id);
     const leaf = el('g', {
@@ -195,7 +247,11 @@ function drawLeaf(g, box, inSrc, where) {
     });
     leaf.appendChild(el('rect', {x: 2, y: 2, width: LEAF_W - 4, height: LEAF_H - 4, rx: 6, 'class': 'plclab-hit'}));
     symbol(leaf, node);
-    leaf.appendChild(el('text', {x: LEAF_W / 2, y: 14, 'text-anchor': 'middle', 'class': 'plclab-tag'}, tag.name));
+    const top = words ? words.top : tag.name;
+    leaf.appendChild(el('text', {x: LEAF_W / 2, y: 14, 'text-anchor': 'middle', 'class': 'plclab-tag'}, top));
+    if (words) {
+        leaf.appendChild(el('title', {}, words.full));
+    }
     const live = el('text', {x: LEAF_W / 2, y: LEAF_H - 5, 'text-anchor': 'middle', 'class': 'plclab-addr'}, tag.addr);
     if (BOX_LABELS[node.kind]) {
         live.setAttribute('class', 'plclab-addr plclab-live');

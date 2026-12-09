@@ -27,9 +27,10 @@
     * editable - bool, show the editing palette
     * simulate - bool, show Run, Stop, Step and Reset
     * presetGroups - array of groups with label and presets (id, label, selected)
-    * kinds - array of instructions of the palette (kind, symbol, label, key, coil)
+    * kinds - array of instructions of the palette (kind, symbol, label, key, gap)
     * labels - object with the texts built from JavaScript strings (title of the palette buttons and so on)
 
+    The operand fields of a selected word instruction are built by JavaScript into the region operands.
     The timing diagram is drawn by JavaScript (filter_plclab/ui/timing) into the region timing.
 
     Example context (json):
@@ -45,8 +46,9 @@
             ]}
         ],
         "kinds": [
-            {"kind": "no", "symbol": "NO", "label": "Normally open contact", "key": "1"},
-            {"kind": "coil", "symbol": "( )", "label": "Coil", "key": "5"}
+            {"kind": "no", "symbol": "NO", "label": "Normally open contact", "key": "1", "gap": false},
+            {"kind": "coil", "symbol": "( )", "label": "Coil", "key": "5", "gap": true},
+            {"kind": "add", "symbol": "+", "label": "Add (ADD)", "key": "", "gap": true}
         ]
     }
 }}
@@ -99,8 +101,8 @@
         </fieldset>
         <span class="plclab-kinds">
             {{#kinds}}
-            <button type="button" class="btn btn-outline-secondary plclab-kind" data-action="insert" data-kind="{{kind}}"
-                aria-label="{{label}}" title="{{label}} ({{key}})">{{symbol}}</button>
+            <button type="button" class="btn btn-outline-secondary plclab-kind{{#gap}} plclab-kind-gap{{/gap}}" data-action="insert"
+                data-kind="{{kind}}" aria-label="{{label}}" title="{{label}}{{#key}} ({{key}}){{/key}}">{{symbol}}</button>
             {{/kinds}}
         </span>
         <label class="plclab-tag-label" for="plclab-tag-{{uniq}}">{{#str}} taglabel, filter_plclab {{/str}}</label>
@@ -111,6 +113,7 @@
         <button type="button" class="btn btn-outline-secondary" data-action="rungup">{{#str}} rungup, filter_plclab {{/str}}</button>
         <button type="button" class="btn btn-outline-secondary" data-action="rungdown">{{#str}} rungdown, filter_plclab {{/str}}</button>
     </div>
+    <div class="plclab-operands" data-region="operands" role="group" hidden></div>
     <p class="plclab-help text-muted small">{{#str}} keyshelp, filter_plclab {{/str}}</p>
     {{/editable}}
     {{^editable}}

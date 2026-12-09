@@ -319,6 +319,97 @@ add('counter_contact_edge', 'A rising edge on a counter output', withBlocks(prog
 ]);
 
 // Scenarios: events in time, the state after the scan that starts at t.
+// Phase C: word instructions. Expected values are worked out by hand from docs/SEMANTICS.md.
+const eq = (a, b) => ({eq: [a, b]});
+const ne = (a, b) => ({ne: [a, b]});
+const gt = (a, b) => ({gt: [a, b]});
+const ge = (a, b) => ({ge: [a, b]});
+const lt = (a, b) => ({lt: [a, b]});
+const le = (a, b) => ({le: [a, b]});
+const wAdd = (a, b, d) => ({add: [a, b, d]});
+const sub = (a, b, d) => ({sub: [a, b, d]});
+const mul = (a, b, d) => ({mul: [a, b, d]});
+const div = (a, b, d) => ({div: [a, b, d]});
+const mod = (a, b, d) => ({mod: [a, b, d]});
+const mov = (a, d) => ({mov: [a, d]});
+const scale = (src, dest, inlo, inhi, outlo, outhi) => ({scale: [src, dest, inlo, inhi, outlo, outhi]});
+
+/** Word tags: "IW:X QW:OUT MW:R" -> INT tags with word addresses counted per area. */
+const wordTags = (text) => {
+    const next = {};
+    return names(text).map((pair) => {
+        const [area, name] = pair.split(':');
+        next[area] = (next[area] || 0);
+        return {name, addr: area + next[area]++, type: 'INT'};
+    });
+};
+/** A program with word tags added to the bit tags. */
+const wprog = (I, Q, M, words, ...rungs) => {
+    const base = prog(I, Q, M, ...rungs);
+    return {...base, tags: [...base.tags, ...wordTags(words)]};
+};
+
+add('word_mov_literal', 'MOV copies a literal while power flows', wprog('A', '', '', 'MW:R', S(no('A'), mov(42, 'R'))), [
+    st('', 'R=0'), st('A=1', 'R=42'), st('A=0', 'R=42'),
+]);
+add('word_add_every_scan', 'ADD runs in every scan while power flows', wprog('A', '', '', 'MW:R', S(no('A'), wAdd('R', 5, 'R'))), [
+    st('A=1', 'R=5'), st('', 'R=10'), st('A=0', 'R=10'), st('A=1', 'R=15'),
+]);
+add('word_sub_negative', 'SUB gives a negative result', wprog('A', '', '', 'MW:R', S(no('A'), sub(3, 10, 'R'))), [
+    st('A=1', 'R=-7'),
+]);
+add('word_mul_wraps', 'MUL wraps around at 16 bit', wprog('A', '', '', 'MW:R', S(no('A'), mul(200, 200, 'R'))), [
+    st('A=1', 'R=-25536'),
+]);
+add('word_add_overflow', 'ADD wraps from 32767 to -32768', wprog('A B', '', '', 'MW:R',
+    S(no('A'), mov(32767, 'R')), S(no('B'), wAdd('R', 1, 'R'))), [
+    st('A=1', 'R=32767'), st('A=0', 'R=32767'), st('B=1', 'R=-32768'),
+]);
+add('word_div_mod_truncate', 'DIV and MOD truncate toward zero', wprog('A', '', '', 'MW:Q1 MW:R1 MW:Q2 MW:R2',
+    S(no('A'), div(-7, 2, 'Q1')), S(no('A'), mod(-7, 2, 'R1')), S(no('A'), div(7, 2, 'Q2')), S(no('A'), mod(7, -2, 'R2'))), [
+    st('A=1', 'Q1=-3 R1=-1 Q2=3 R2=1'),
+]);
+add('word_div_by_zero', 'Division by zero writes nothing and stops the power', wprog('A B', 'OK', '', 'MW:R MW:Z',
+    S(no('A'), mov(9, 'R')), S(no('A'), div(100, 'Z', 'R'), coil('OK')), S(no('B'), mov(5, 'Z'))), [
+    st('A=1', 'R=9 OK=0 Z=0'), st('B=1', 'R=9 OK=0 Z=5'), st('', 'R=20 OK=1'),
+]);
+const compares = wprog('', 'EQ NE GT GE LT LE', '', 'IW:X',
+    S(eq('X', 10), coil('EQ')), S(ne('X', 10), coil('NE')), S(gt('X', 10), coil('GT')),
+    S(ge('X', 10), coil('GE')), S(lt('X', 10), coil('LT')), S(le('X', 10), coil('LE')));
+add('word_compare_equal', 'Comparisons with the input word equal to 10', compares, [st('X=10', 'EQ=1 NE=0 GT=0 GE=1 LT=0 LE=1')]);
+add('word_compare_above', 'Comparisons with the input word above 10', compares, [st('X=11', 'EQ=0 NE=1 GT=1 GE=1 LT=0 LE=0')]);
+add('word_compare_below', 'Comparisons with the input word below 10', compares, [st('X=9', 'EQ=0 NE=1 GT=0 GE=0 LT=1 LE=1')]);
+add('word_analog_limits', 'The analogue input is limited to 0 to 4095', wprog('', '', '', 'IW:X MW:R QW:OUT',
+    S(mov('X', 'R')), S(mov('R', 'OUT'))), [
+    st('X=2000', 'R=2000 OUT=2000'), st('X=5000', 'R=4095 OUT=4095'), st('X=-5', 'R=0 OUT=0'),
+]);
+add('word_scale_percent', 'SCALE 0..4095 to 0..100 truncates', wprog('', '', '', 'IW:X MW:R', S(scale('X', 'R', 0, 4095, 0, 100))), [
+    st('X=0', 'R=0'), st('X=4095', 'R=100'), st('X=2048', 'R=50'), st('X=1000', 'R=24'),
+]);
+add('word_scale_live_zero', 'SCALE 0..4095 to 4..20', wprog('', '', '', 'IW:X MW:R', S(scale('X', 'R', 0, 4095, 4, 20))), [
+    st('X=0', 'R=4'), st('X=2048', 'R=12'), st('X=4095', 'R=20'),
+]);
+add('word_scale_inverse', 'SCALE with a falling output range truncates toward zero', wprog('', '', '', 'IW:X MW:R',
+    S(scale('X', 'R', 0, 4095, 100, 0))), [
+    st('X=0', 'R=100'), st('X=1000', 'R=76'), st('X=4095', 'R=0'),
+]);
+add('word_scale_clamps_source', 'SCALE limits its source to the input range', wprog('A', '', '', 'MW:S MW:R',
+    S(no('A'), mov(5000, 'S')), S(scale('S', 'R', 0, 4095, 0, 100))), [
+    st('A=1', 'S=5000 R=100'),
+]);
+add('word_scale_empty_range', 'SCALE with an empty input range stops the power', wprog('', 'OK', '', 'IW:X MW:R',
+    S(scale('X', 'R', 5, 5, 0, 10), coil('OK'))), [
+    st('X=7', 'R=0 OK=0'),
+]);
+add('word_compare_timer_et', 'A comparison reads the elapsed time of a timer', withBlocks(wprog('A', 'Q', '', '',
+    S(no('A'), ton('T1')), S(ge('T1.ET', 30), coil('Q'))), [['T1', 'TON', 500]]), [
+    st('A=1', 'T1.ET=0 Q=0'), st('', 'T1.ET=10 Q=0'), st('', 'T1.ET=20 Q=0'), st('', 'T1.ET=30 Q=1'),
+]);
+add('word_compare_counter_cv', 'A comparison reads the count of a counter', withBlocks(wprog('CLK', 'Q', '', '',
+    S(p('CLK'), ctu('C1')), S(ge('C1.CV', 2), coil('Q'))), [['C1', 'CTU', 100]]), [
+    st('CLK=0', 'C1.CV=0 Q=0'), st('CLK=1', 'C1.CV=1 Q=0'), st('CLK=0', 'C1.CV=1 Q=0'), st('CLK=1', 'C1.CV=2 Q=1'),
+]);
+
 const scenarios = [];
 const sc = (id, title, program, scenario, expect) => scenarios.push({id, title, program, scenario, expect});
 const at = (t, tag, value) => ({t, tag, value});
@@ -351,6 +442,13 @@ sc('scenario_counter', 'Counting button presses', withBlocks(prog('BTN', 'Q', ''
     events: [{t: 100, set: {BTN: 1}}, {t: 120, set: {BTN: 0}}, {t: 200, set: {BTN: 1}}, {t: 220, set: {BTN: 0}}],
     duration: 300,
 }, [at(90, 'C1.CV', 0), at(100, 'C1.CV', 1), at(190, 'C1.CV', 1), at(200, 'C1.CV', 2), at(200, 'Q', 1), at(300, 'C1.CV', 2)]);
+
+sc('scenario_alarm_hysteresis', 'A level alarm latches above 3000 and clears below 2500', wprog('', 'ALARM', '', 'IW:LEVEL',
+    S(gt('LEVEL', 3000), set('ALARM')), S(lt('LEVEL', 2500), reset('ALARM'))), {
+    events: [{t: 0, set: {LEVEL: 1000}}, {t: 100, set: {LEVEL: 3100}}, {t: 200, set: {LEVEL: 2800}},
+        {t: 300, set: {LEVEL: 2400}}, {t: 400, set: {LEVEL: 3500}}],
+    duration: 500,
+}, [at(50, 'ALARM', 0), at(100, 'ALARM', 1), at(200, 'ALARM', 1), at(300, 'ALARM', 0), at(400, 'ALARM', 1), at(500, 'LEVEL', 3500)]);
 
 fs.writeFileSync(new URL('./cases.json', import.meta.url), JSON.stringify({cases, scenarios}, null, 1) + '\n');
 console.log(cases.length + ' cases, ' + scenarios.length + ' scenarios');

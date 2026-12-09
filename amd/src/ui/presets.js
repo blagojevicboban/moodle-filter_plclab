@@ -23,6 +23,7 @@
  */
 
 const bool = (name, addr) => ({name, addr, type: 'BOOL'});
+const word = (name, addr) => ({name, addr, type: 'INT'});
 
 export const PRESETS = [
     {
@@ -197,6 +198,75 @@ export const PRESETS = [
                 {logic: {series: [{no: 'SENSOR'}, {ctu: 'C1'}]}},
                 {logic: {series: [{no: 'RESET'}, {cres: 'C1'}]}},
                 {logic: {series: [{nc: 'C1'}, {coil: 'CONVEYOR'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p16_threshold',
+        group: 'words',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [word('LEVEL', 'IW0'), bool('PUMP', 'Q0.0')],
+            rungs: [{logic: {series: [{gt: ['LEVEL', 2457]}, {coil: 'PUMP'}]}}],
+        },
+    },
+    {
+        id: 'p17_counting_by_five',
+        group: 'words',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('ADD5', 'I0.0'), bool('CLEAR', 'I0.1'), bool('BIG', 'Q0.0'), word('TOTAL', 'MW0')],
+            rungs: [
+                {logic: {series: [{p: 'ADD5'}, {add: ['TOTAL', 5, 'TOTAL']}]}},
+                {logic: {series: [{no: 'CLEAR'}, {mov: [0, 'TOTAL']}]}},
+                {logic: {series: [{ge: ['TOTAL', 20]}, {coil: 'BIG'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p18_scale_percent',
+        group: 'words',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [word('SENSOR', 'IW0'), bool('HIGH', 'Q0.0'), word('GAUGE', 'QW0'), word('PERCENT', 'MW0')],
+            rungs: [
+                {logic: {series: [{scale: ['SENSOR', 'PERCENT', 0, 4095, 0, 100]}]}},
+                {logic: {series: [{mov: ['PERCENT', 'GAUGE']}]}},
+                {logic: {series: [{ge: ['PERCENT', 80]}, {coil: 'HIGH'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p19_level_hysteresis',
+        group: 'words',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [word('LEVEL', 'IW0'), bool('PUMP', 'Q0.0')],
+            rungs: [
+                {logic: {series: [{lt: ['LEVEL', 820]}, {set: 'PUMP'}]}},
+                {logic: {series: [{gt: ['LEVEL', 3276]}, {reset: 'PUMP'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p20_alarm_acknowledge',
+        group: 'words',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [word('TEMP', 'IW0'), bool('ACK', 'I0.0'), bool('LAMP', 'Q0.0'), bool('HORN', 'Q0.1'), bool('ALARM', 'M0.0'),
+                bool('ACKED', 'M0.1')],
+            rungs: [
+                {logic: {series: [{gt: ['TEMP', 3000]}, {set: 'ALARM'}]}},
+                {logic: {series: [{lt: ['TEMP', 2800]}, {no: 'ACK'}, {reset: 'ALARM'}]}},
+                {logic: {series: [{no: 'ALARM'}, {p: 'ACK'}, {set: 'ACKED'}]}},
+                {logic: {series: [{nc: 'ALARM'}, {reset: 'ACKED'}]}},
+                {logic: {series: [{no: 'ALARM'}, {coil: 'LAMP'}]}},
+                {logic: {series: [{no: 'ALARM'}, {nc: 'ACKED'}, {coil: 'HORN'}]}},
             ],
         },
     },

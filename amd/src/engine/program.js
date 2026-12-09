@@ -31,7 +31,31 @@ export const SCHEMA = 'plclab-v1';
 export const LEAVES = {
     no: 'contact', nc: 'contact', p: 'contact', n: 'contact', coil: 'coil', ncoil: 'coil', set: 'coil', reset: 'coil',
     ton: 'timer', tof: 'timer', tp: 'timer', tonoff: 'timer', blink: 'timer', ctu: 'counter', ctd: 'counter', cres: 'counter',
+    eq: 'compare', ne: 'compare', gt: 'compare', ge: 'compare', lt: 'compare', le: 'compare',
+    add: 'math', sub: 'math', mul: 'math', div: 'math', mod: 'math', mov: 'move', scale: 'scale',
 };
+
+/** Operand slots of the word instructions (phase C) by role. The value of such a leaf is the list of its operands. */
+export const WORD_SLOTS = {
+    compare: ['a', 'b'],
+    math: ['a', 'b', 'dest'],
+    move: ['src', 'dest'],
+    scale: ['src', 'dest', 'inlo', 'inhi', 'outlo', 'outhi'],
+};
+
+/**
+ * Whether an instruction works on words (comparison, arithmetic, move, scale).
+ *
+ * @param {string} kind instruction
+ * @returns {boolean}
+ */
+export const isWordKind = (kind) => Object.prototype.hasOwnProperty.call(WORD_SLOTS, LEAVES[kind]);
+
+/** Range of an INT tag (16 bit, two's complement, results wrap around), of a literal and of the analogue input. */
+export const INT_MIN = -32768;
+export const INT_MAX = 32767;
+export const LITERAL_MAX = 3600000;
+export const ANALOG_MAX = 4095;
 
 /** Block types: type -> role. */
 export const BLOCK_TYPES = {
@@ -48,8 +72,15 @@ export const MAX_BLOCKS = 32;
 export const MAX_TIME_MS = 3600000;
 export const MAX_COUNT = 32767;
 
-const TAG_TYPES = ['BOOL'];
-const ADDRESS = /^[IQM]\d+\.[0-7]$/;
+const ADDRESS = {BOOL: /^[IQM]\d+\.[0-7]$/, INT: /^(?:IW|QW|MW)\d+$/};
+
+/**
+ * Whether an address is a word address (IW, QW, MW).
+ *
+ * @param {string} addr address
+ * @returns {boolean}
+ */
+export const isWordAddr = (addr) => addr.charAt(1) === 'W';
 
 /**
  * Validate a program. Returns null when it is valid, otherwise a short English description of the first problem.
@@ -73,7 +104,8 @@ export function validate(program) {
         if (names.has(tag.name)) {
             return 'duplicate tag ' + tag.name;
         }
-        if (!TAG_TYPES.includes(tag.type) || typeof tag.addr !== 'string' || !ADDRESS.test(tag.addr)) {
+        if (!Object.prototype.hasOwnProperty.call(ADDRESS, tag.type) || typeof tag.addr !== 'string' ||
+                !ADDRESS[tag.type].test(tag.addr)) {
             return 'tag ' + tag.name;
         }
         if (addresses.has(tag.addr)) {
@@ -240,7 +272,47 @@ function validateNode(node, known, depth) {
     if (!Object.prototype.hasOwnProperty.call(LEAVES, key)) {
         return 'unknown instruction ' + key;
     }
+    if (isWordKind(key)) {
+        return validateWords(key, node[key], known);
+    }
     return validateLeaf(key, node[key], known);
+}
+
+/**
+ * Validate the operands of a word instruction: a literal, an INT tag, or NAME.ET / NAME.CV of a block. The destination
+ * must be an INT tag that is not an input word.
+ *
+ * @param {string} key instruction
+ * @param {*} operands the operand list
+ * @param {{names: Map<string, string>, blocks: Map<string, object>}} known what the program defines
+ * @returns {(string|null)}
+ */
+function validateWords(key, operands, known) {
+    const slots = WORD_SLOTS[LEAVES[key]];
+    if (!Array.isArray(operands) || operands.length !== slots.length) {
+        return 'operands ' + key;
+    }
+    for (let i = 0; i < slots.length; i++) {
+        const op = operands[i];
+        const dest = slots[i] === 'dest';
+        if (Number.isInteger(op) && !dest && Math.abs(op) <= LITERAL_MAX) {
+            continue;
+        }
+        if (typeof op !== 'string') {
+            return 'operand ' + slots[i];
+        }
+        const addr = known.names.get(op);
+        if (addr !== undefined && isWordAddr(addr) && !(dest && addr.charAt(0) === 'I')) {
+            continue;
+        }
+        const field = /^(.+)\.(ET|CV)$/.exec(op);
+        const block = field && !dest ? known.blocks.get(field[1]) : null;
+        if (block && BLOCK_TYPES[block.type] === (field[2] === 'ET' ? 'timer' : 'counter')) {
+            continue;
+        }
+        return (dest && addr !== undefined ? 'cannot write ' : 'unknown operand ') + op;
+    }
+    return null;
 }
 
 /**
@@ -259,6 +331,9 @@ function validateLeaf(key, name, known) {
     }
     if (!names.has(name) && !(role === 'contact' && blocks.has(name))) {
         return 'unknown tag ' + name;
+    }
+    if (names.has(name) && isWordAddr(names.get(name))) {
+        return 'not a bit tag ' + name;
     }
     if (role === 'coil' && names.get(name).charAt(0) === 'I') {
         return 'cannot write input ' + name;
@@ -304,7 +379,7 @@ export function nodeText(node) {
         return '(R ' + node.reset + ' )';
     }
     const kind = leafKind(node);
-    return '[' + kind.toUpperCase() + ' ' + node[kind] + ']';
+    return '[' + kind.toUpperCase() + ' ' + (Array.isArray(node[kind]) ? node[kind].join(', ') : node[kind]) + ']';
 }
 
 /**

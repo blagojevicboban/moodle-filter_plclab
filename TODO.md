@@ -3,10 +3,18 @@
 Plan: `docs/moodle-plclab/PLAN-00-plclab.md` in the codelabedu workspace. A finished item is deleted here and written to
 CHANGELOG. Code, README and CHANGELOG are English; every new string goes to `en`, `sr_lt` and `sr_cr`.
 
-## Next: phase C (0.4.0)
+## Next: phase D (0.5.0)
 
-- Arithmetic and comparison instructions, word values, analogue input 0 to 4095, SCALE and alarms (see the plan).
-- A qtype question kind "what is the register after N scans" without the simulator.
+- Process scenes (tank, car park, traffic light, packing, garage door, heater, conveyor), see the plan.
+
+## Open from phase C
+
+- A qtype question kind "what is the register after N scans" with a typed answer and no simulator (the checks only grade
+  a submitted program so far).
+- No float, no REAL type, no bit operations (AND, OR, shift) on words, no limit and select instructions; add them when an
+  exercise needs one.
+- Show the live result of a word instruction under its box (now the monitor shows the tag values).
+- The palette has 29 buttons; a grouped menu may serve a phone better.
 
 ## Open from phase B
 

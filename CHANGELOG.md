@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 - 2026-12-10 (alpha)
+- Word values: INT tags with word addresses (IW analogue input 0 to 4095, QW analogue output, MW marker word), 16 bit with
+  wrap-around. Comparisons (equal, not equal, greater, greater or equal, less, less or equal), ADD, SUB, MUL, DIV, MOD,
+  MOV and SCALE, with literals, word tags and the values NAME.ET and NAME.CV of timers and counters as operands. Division
+  by zero and an empty SCALE range stop the power. The rules are in docs/SEMANTICS.md.
+- Editor: 13 new instruction buttons; a new instruction gets sensible operands (and a marker word W1 when the program has
+  no word tag); a field row edits the operands of the selected instruction; word areas in the add tag form. A box shows its
+  operands on the rung.
+- Monitor: an analogue input has a slider and a number field (0 to 4095) that drive the run; the timing diagram draws bit
+  tags only.
+- Five exercises: threshold, counting by five, scale to percent, level hysteresis and a temperature alarm with
+  acknowledge.
+- 19 more golden cases and a scenario with hand-computed values, also run by the PHP engine; browser test
+  devtools/cdp-plclab-c.mjs.
+
 ## 0.3.0 - 2026-12-09 (alpha)
 - Timers TON, TOF, TP, TONOFF (delay on and off in one block) and BLINK (pulse generator) and counters CTU, CTD and
   CTUD (a CTU instruction and a CTD instruction on one block, CRES resets), in both engines. Blocks are listed in
