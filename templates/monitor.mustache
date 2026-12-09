@@ -25,6 +25,9 @@
     * editable - bool, show the add tag form and the delete buttons
     * uniq - string, unique suffix for element ids
     * areas - array of {value, label} for the area menu of the add tag form
+    * hasBlocks - bool, the program has function blocks (timers and counters)
+    * blocks - array of function blocks: name, type, isCounter, typeOptions, pt, pt2, hasPt2, deletable, typeLabel,
+      presetLabel, preset2Label, deleteLabel
 
     Example context (json):
     {
@@ -36,7 +39,13 @@
             {"name": "MOTOR", "addr": "Q0.0", "type": "BOOL", "isInput": false, "on": false, "deletable": true,
                 "switchLabel": "", "pushLabel": "", "deleteLabel": "Delete tag MOTOR"}
         ],
-        "areas": [{"value": "I", "label": "Input (I)"}, {"value": "Q", "label": "Output (Q)"}]
+        "areas": [{"value": "I", "label": "Input (I)"}, {"value": "Q", "label": "Output (Q)"}],
+        "hasBlocks": true,
+        "blocks": [
+            {"name": "T1", "type": "TON", "isCounter": false, "typeOptions": [], "pt": 3000, "hasPt2": false, "deletable": false,
+                "typeLabel": "Type of block T1", "presetLabel": "Preset of T1", "preset2Label": "Second preset of T1",
+                "deleteLabel": "Delete block T1"}
+        ]
     }
 }}
 <table class="table table-sm plclab-tags">
@@ -86,3 +95,52 @@
     <button type="button" class="btn btn-outline-secondary" data-action="addtag">{{#str}} addtag, filter_plclab {{/str}}</button>
 </div>
 {{/editable}}
+{{#hasBlocks}}
+<table class="table table-sm plclab-blocks">
+    <caption>{{#str}} blocks, filter_plclab {{/str}}</caption>
+    <thead>
+        <tr>
+            <th scope="col">{{#str}} blockname, filter_plclab {{/str}}</th>
+            <th scope="col">{{#str}} blocktype, filter_plclab {{/str}}</th>
+            <th scope="col">{{#str}} blockpreset, filter_plclab {{/str}}</th>
+            <th scope="col">{{#str}} blockvalue, filter_plclab {{/str}}</th>
+            <th scope="col">{{#str}} blockout, filter_plclab {{/str}}</th>
+            <th scope="col"><span class="sr-only">{{#str}} control, filter_plclab {{/str}}</span></th>
+        </tr>
+    </thead>
+    <tbody>
+        {{#blocks}}
+        <tr data-block="{{name}}">
+            <td>{{name}}</td>
+            <td>
+                {{#isCounter}}{{#editable}}
+                <select class="custom-select custom-select-sm" data-action="blocktype" data-block="{{name}}" aria-label="{{typeLabel}}">
+                    {{#typeOptions}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{value}}</option>{{/typeOptions}}
+                </select>
+                {{/editable}}{{^editable}}{{type}}{{/editable}}{{/isCounter}}
+                {{^isCounter}}{{type}}{{/isCounter}}
+            </td>
+            <td>
+                {{#editable}}
+                <input type="number" class="form-control form-control-sm plclab-preset-input" min="0" step="1" value="{{pt}}"
+                    data-action="blockpreset" data-block="{{name}}" data-field="pt" aria-label="{{presetLabel}}">
+                {{#hasPt2}}
+                <input type="number" class="form-control form-control-sm plclab-preset-input" min="0" step="1" value="{{pt2}}"
+                    data-action="blockpreset" data-block="{{name}}" data-field="pt2" aria-label="{{preset2Label}}">
+                {{/hasPt2}}
+                {{/editable}}
+                {{^editable}}{{pt}}{{#hasPt2}} / {{pt2}}{{/hasPt2}}{{/editable}}
+            </td>
+            <td class="plclab-block-v" data-region="blockvalue">0</td>
+            <td class="plclab-value plclab-block-q">0</td>
+            <td>
+                {{#deletable}}
+                <button type="button" class="btn btn-sm btn-outline-danger" data-action="delblock" data-block="{{name}}"
+                    aria-label="{{deleteLabel}}" title="{{deleteLabel}}">&times;</button>
+                {{/deletable}}
+            </td>
+        </tr>
+        {{/blocks}}
+    </tbody>
+</table>
+{{/hasBlocks}}

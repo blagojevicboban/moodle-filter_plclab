@@ -30,6 +30,8 @@
     * kinds - array of instructions of the palette (kind, symbol, label, key, coil)
     * labels - object with the texts built from JavaScript strings (title of the palette buttons and so on)
 
+    The timing diagram is drawn by JavaScript (filter_plclab/ui/timing) into the region timing.
+
     Example context (json):
     {
         "showPresets": true,
@@ -67,6 +69,14 @@
         <button type="button" class="btn btn-secondary" data-action="stop">{{#str}} stop, filter_plclab {{/str}}</button>
         <button type="button" class="btn btn-secondary" data-action="step">{{#str}} step, filter_plclab {{/str}}</button>
         <button type="button" class="btn btn-secondary" data-action="reset">{{#str}} reset, filter_plclab {{/str}}</button>
+        <label class="plclab-speed-label" for="plclab-speed-{{uniq}}">{{#str}} timingspeed, filter_plclab {{/str}}</label>
+        <select id="plclab-speed-{{uniq}}" class="custom-select plclab-speed" data-action="speed">
+            <option value="0.5">{{#str}} speedx, filter_plclab, 0.5 {{/str}}</option>
+            <option value="1" selected>{{#str}} speedx, filter_plclab, 1 {{/str}}</option>
+            <option value="2">{{#str}} speedx, filter_plclab, 2 {{/str}}</option>
+            <option value="5">{{#str}} speedx, filter_plclab, 5 {{/str}}</option>
+            <option value="10">{{#str}} speedx, filter_plclab, 10 {{/str}}</option>
+        </select>
         {{/simulate}}
         {{#editable}}
         <button type="button" class="btn btn-outline-secondary" data-action="undo">{{#str}} undo, filter_plclab {{/str}}</button>
@@ -109,5 +119,25 @@
     <div class="plclab-status" role="status" aria-live="polite" data-region="status"></div>
     <div class="plclab-ladder" data-region="ladder" role="group" aria-label="{{#str}} ladderlabel, filter_plclab {{/str}}"></div>
     <div class="plclab-warnings" data-region="warnings"></div>
+    {{#simulate}}
+    <details class="plclab-timing" data-region="timingbox" open>
+        <summary>{{#str}} timing, filter_plclab {{/str}}</summary>
+        <div class="plclab-timing-tools">
+            <label for="plclab-window-{{uniq}}">{{#str}} timingwindow, filter_plclab {{/str}}</label>
+            <select id="plclab-window-{{uniq}}" class="custom-select plclab-window" data-action="window">
+                <option value="2">{{#str}} windowsec, filter_plclab, 2 {{/str}}</option>
+                <option value="5">{{#str}} windowsec, filter_plclab, 5 {{/str}}</option>
+                <option value="10" selected>{{#str}} windowsec, filter_plclab, 10 {{/str}}</option>
+                <option value="30">{{#str}} windowsec, filter_plclab, 30 {{/str}}</option>
+                <option value="60">{{#str}} windowsec, filter_plclab, 60 {{/str}}</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-action="timingfollow" data-region="timingfollow" hidden>
+                {{#str}} cursorclear, filter_plclab {{/str}}
+            </button>
+        </div>
+        <div class="plclab-timing-scroll" data-region="timing"></div>
+        <p class="plclab-timing-readout small" data-region="timingreadout" role="status"></p>
+    </details>
+    {{/simulate}}
     <div class="plclab-monitor" data-region="monitor"></div>
 </div>

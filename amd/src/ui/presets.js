@@ -98,6 +98,108 @@ export const PRESETS = [
             ],
         },
     },
+    {
+        id: 'p09_on_delay',
+        group: 'timers',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('START', 'I0.0'), bool('STOP', 'I0.1'), bool('MOTOR', 'Q0.0'), bool('RUN', 'M0.0')],
+            blocks: [{name: 'T1', type: 'TON', pt: 3000}],
+            rungs: [
+                {logic: {series: [{parallel: [{no: 'START'}, {no: 'RUN'}]}, {nc: 'STOP'}, {coil: 'RUN'}]}},
+                {logic: {series: [{no: 'RUN'}, {ton: 'T1'}]}},
+                {logic: {series: [{no: 'T1'}, {coil: 'MOTOR'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p10_off_delay',
+        group: 'timers',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('BUTTON', 'I0.0'), bool('LIGHT', 'Q0.0')],
+            blocks: [{name: 'T1', type: 'TOF', pt: 5000}],
+            rungs: [
+                {logic: {series: [{no: 'BUTTON'}, {tof: 'T1'}]}},
+                {logic: {series: [{no: 'T1'}, {coil: 'LIGHT'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p11_both_delays',
+        group: 'timers',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('SENSOR', 'I0.0'), bool('SIGNAL', 'Q0.0')],
+            blocks: [{name: 'T1', type: 'TONOFF', pt: 500, pt2: 2000}],
+            rungs: [
+                {logic: {series: [{no: 'SENSOR'}, {tonoff: 'T1'}]}},
+                {logic: {series: [{no: 'T1'}, {coil: 'SIGNAL'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p12_flasher',
+        group: 'timers',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('ENABLE', 'I0.0'), bool('LAMP', 'Q0.0')],
+            blocks: [{name: 'T1', type: 'BLINK', pt: 500, pt2: 500}],
+            rungs: [
+                {logic: {series: [{no: 'ENABLE'}, {blink: 'T1'}]}},
+                {logic: {series: [{no: 'T1'}, {coil: 'LAMP'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p13_up_down_counter',
+        group: 'timers',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('ENTER', 'I0.0'), bool('LEAVE', 'I0.1'), bool('CLEAR', 'I0.2'), bool('FULL', 'Q0.0')],
+            blocks: [{name: 'C1', type: 'CTUD', pt: 3}],
+            rungs: [
+                {logic: {series: [{no: 'ENTER'}, {ctu: 'C1'}]}},
+                {logic: {series: [{no: 'LEAVE'}, {ctd: 'C1'}]}},
+                {logic: {series: [{no: 'CLEAR'}, {cres: 'C1'}]}},
+                {logic: {series: [{no: 'C1'}, {coil: 'FULL'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p14_pulse',
+        group: 'timers',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('BUTTON', 'I0.0'), bool('VALVE', 'Q0.0')],
+            blocks: [{name: 'T1', type: 'TP', pt: 2000}],
+            rungs: [
+                {logic: {series: [{no: 'BUTTON'}, {tp: 'T1'}]}},
+                {logic: {series: [{no: 'T1'}, {coil: 'VALVE'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p15_batch',
+        group: 'timers',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('SENSOR', 'I0.0'), bool('RESET', 'I0.1'), bool('CONVEYOR', 'Q0.0')],
+            blocks: [{name: 'C1', type: 'CTU', pt: 5}],
+            rungs: [
+                {logic: {series: [{no: 'SENSOR'}, {ctu: 'C1'}]}},
+                {logic: {series: [{no: 'RESET'}, {cres: 'C1'}]}},
+                {logic: {series: [{nc: 'C1'}, {coil: 'CONVEYOR'}]}},
+            ],
+        },
+    },
 ];
 
 /**

@@ -22,7 +22,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {t} from './strings';
+
 const NS = 'http://www.w3.org/2000/svg';
+const BOX_HALF = 26;
+const BOX_LABELS = {ton: 'TON', tof: 'TOF', tp: 'TP', tonoff: 'TOF/N', blink: 'BLINK', ctu: 'CTU', ctd: 'CTD', cres: 'RES'};
 const LEAF_W = 104;
 const LEAF_H = 64;
 const WIRE_Y = 32;
@@ -103,6 +107,11 @@ function wire(parent, [x1, y1, x2, y2], src) {
 function symbol(g, node) {
     const cx = LEAF_W / 2;
     const y = WIRE_Y;
+    if (BOX_LABELS[node.kind]) {
+        g.appendChild(el('rect', {x: cx - BOX_HALF, y: y - 15, width: 2 * BOX_HALF, height: 30, rx: 3, 'class': 'plclab-sym'}));
+        g.appendChild(el('text', {x: cx, y: y + 4, 'text-anchor': 'middle', 'class': 'plclab-sym-text'}, BOX_LABELS[node.kind]));
+        return;
+    }
     if (node.kind === 'coil' || node.kind === 'ncoil' || node.kind === 'set' || node.kind === 'reset') {
         g.appendChild(el('path', {d: `M ${cx - 7} ${y - 13} Q ${cx - 17} ${y} ${cx - 7} ${y + 13}`, 'class': 'plclab-sym'}));
         g.appendChild(el('path', {d: `M ${cx + 7} ${y - 13} Q ${cx + 17} ${y} ${cx + 7} ${y + 13}`, 'class': 'plclab-sym'}));
@@ -168,9 +177,12 @@ function drawNode(parent, box, x, y, inSrc, where) {
  */
 function drawLeaf(g, box, inSrc, where) {
     const node = box.node;
-    const tag = where.ctx.compiled.tags[node.tag];
-    wire(g, [0, WIRE_Y, LEAF_W / 2 - 17, WIRE_Y], inSrc);
-    wire(g, [LEAF_W / 2 + 17, WIRE_Y, LEAF_W, WIRE_Y], node.id);
+    const compiled = where.ctx.compiled;
+    const block = node.block >= 0 ? compiled.blocks[node.block] : null;
+    const tag = block ? {name: block.name, addr: block.type} : compiled.tags[node.tag];
+    const half = BOX_LABELS[node.kind] ? BOX_HALF : 17;
+    wire(g, [0, WIRE_Y, LEAF_W / 2 - half, WIRE_Y], inSrc);
+    wire(g, [LEAF_W / 2 + half, WIRE_Y, LEAF_W, WIRE_Y], node.id);
     const leaf = el('g', {
         'class': 'plclab-leaf',
         tabindex: -1,
@@ -184,7 +196,13 @@ function drawLeaf(g, box, inSrc, where) {
     leaf.appendChild(el('rect', {x: 2, y: 2, width: LEAF_W - 4, height: LEAF_H - 4, rx: 6, 'class': 'plclab-hit'}));
     symbol(leaf, node);
     leaf.appendChild(el('text', {x: LEAF_W / 2, y: 14, 'text-anchor': 'middle', 'class': 'plclab-tag'}, tag.name));
-    leaf.appendChild(el('text', {x: LEAF_W / 2, y: LEAF_H - 5, 'text-anchor': 'middle', 'class': 'plclab-addr'}, tag.addr));
+    const live = el('text', {x: LEAF_W / 2, y: LEAF_H - 5, 'text-anchor': 'middle', 'class': 'plclab-addr'}, tag.addr);
+    if (BOX_LABELS[node.kind]) {
+        live.setAttribute('class', 'plclab-addr plclab-live');
+        live.setAttribute('data-block', node.block);
+        live.textContent = liveText(block, {et: block.type === 'TOF' ? block.pt : 0, cv: block.type === 'CTD' ? block.pt : 0});
+    }
+    leaf.appendChild(live);
     g.appendChild(leaf);
 }
 
@@ -222,6 +240,32 @@ export function renderRung(rung, index, ctx) {
     }
     drawNode(g, box, 0, 0, -1, {rung: index, path: [], ctx});
     return svg;
+}
+
+/**
+ * The text under a function block: elapsed time and preset of a timer, count and preset of a counter.
+ *
+ * @param {object} def block definition {type, pt}
+ * @param {{et: number, cv: number}} st block memory
+ * @returns {string}
+ */
+export function liveText(def, st) {
+    const timer = def.type !== 'CTU' && def.type !== 'CTD' && def.type !== 'CTUD';
+    return t(timer ? 'lbl_timer' : 'lbl_counter', {value: timer ? st.et : st.cv, preset: def.pt});
+}
+
+/**
+ * Update the values shown under the function blocks.
+ *
+ * @param {Element} root container with the rungs
+ * @param {object[]} defs block definitions (compiled.blocks)
+ * @param {object[]} blocks block memory of the run (state.blocks)
+ */
+export function updateBlocks(root, defs, blocks) {
+    root.querySelectorAll('.plclab-live').forEach((node) => {
+        const i = Number(node.getAttribute('data-block'));
+        node.textContent = liveText(defs[i], blocks[i]);
+    });
 }
 
 /**

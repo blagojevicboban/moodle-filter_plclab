@@ -3,12 +3,16 @@
 Plan: `docs/moodle-plclab/PLAN-00-plclab.md` in the codelabedu workspace. A finished item is deleted here and written to
 CHANGELOG. Code, README and CHANGELOG are English; every new string goes to `en`, `sr_lt` and `sr_cr`.
 
-## Next: phase B (0.3.0)
+## Next: phase C (0.4.0)
 
-- Timers (TON, TOF, TP, TONOFF, pulse generator) and counters (CTU, CTD, CTUD) in both engines, with preset and
-  accumulated values shown on the rung; settle timer resolution and the first scan in docs/SEMANTICS.md.
-- Timing diagram with a cursor, speed and pause that do not change a grade; qtype checks `timing` and `counter_value`.
-- Exercises 9 to 13 of the curriculum as presets.
+- Arithmetic and comparison instructions, word values, analogue input 0 to 4095, SCALE and alarms (see the plan).
+- A qtype question kind "what is the register after N scans" without the simulator.
+
+## Open from phase B
+
+- Check the timing diagram and the block table on a real phone.
+- A counter shown as one box with CU, CD and R inputs (now three instructions on one block).
+- Timer presets in seconds with a decimal point in the block table (now milliseconds).
 
 ## Open from phase A
 

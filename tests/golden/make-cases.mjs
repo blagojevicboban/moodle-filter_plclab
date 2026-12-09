@@ -33,6 +33,14 @@ const coil = (x) => ({coil: x});
 const ncoil = (x) => ({ncoil: x});
 const set = (x) => ({set: x});
 const reset = (x) => ({reset: x});
+const ton = (x) => ({ton: x});
+const tof = (x) => ({tof: x});
+const tp = (x) => ({tp: x});
+const tonoff = (x) => ({tonoff: x});
+const blink = (x) => ({blink: x});
+const ctu = (x) => ({ctu: x});
+const ctd = (x) => ({ctd: x});
+const cres = (x) => ({cres: x});
 const S = (...c) => ({series: c});
 const P = (...c) => ({parallel: c});
 
@@ -47,6 +55,13 @@ const prog = (I, Q, M, ...rungs) => ({
     meta: {scanMs: 10},
     tags: [...addresses('I', names(I)), ...addresses('Q', names(Q)), ...addresses('M', names(M))],
     rungs: rungs.map((logic) => ({logic})),
+});
+
+/** A program with function blocks: [name, type, pt, pt2] rows. */
+const withBlocks = (program, rows, scanMs = 10) => ({
+    ...program,
+    meta: {scanMs},
+    blocks: rows.map(([name, type, pt, pt2]) => (pt2 === undefined ? {name, type, pt} : {name, type, pt, pt2})),
 });
 
 const values = (text) => {
@@ -218,6 +233,91 @@ add('input_image_stable', 'An input that is not mentioned keeps its value', prog
     st('A=1 B=1', 'Q=1'), st('', 'Q=1'), st('B=0', 'Q=0'), st('', 'Q=0'),
 ]);
 
+// Function blocks (phase B). One scan is 10 ms unless a program says otherwise; ET is the elapsed time of a timer and
+// CV the count of a counter. A timer output rises when ET has reached PT, so a delay is rounded up to whole scans.
+const timerRungs = (kind) => [S(no('A'), kind), S(no('T1'), coil('Q'))];
+add('ton_delay', 'On-delay timer', withBlocks(prog('A', 'Q', '', ...timerRungs(ton('T1'))), [['T1', 'TON', 30]]), [
+    st('A=1', 'Q=0 T1.ET=0'), st('', 'Q=0 T1.ET=10'), st('', 'Q=0 T1.ET=20'), st('', 'Q=1 T1=1 T1.ET=30'),
+    st('', 'Q=1 T1.ET=30'), st('A=0', 'Q=0 T1=0 T1.ET=0'), st('A=1', 'Q=0 T1.ET=0'),
+]);
+add('ton_short_input', 'An input that ends too early restarts the on-delay', withBlocks(prog('A', 'Q', '',
+    ...timerRungs(ton('T1'))), [['T1', 'TON', 30]]), [
+    st('A=1', 'T1.ET=0'), st('', 'T1.ET=10'), st('A=0', 'T1.ET=0 Q=0'), st('A=1', 'T1.ET=0'), st('', 'T1.ET=10 Q=0'),
+    st('', 'T1.ET=20 Q=0'), st('', 'T1.ET=30 Q=1'),
+]);
+add('ton_zero_preset', 'An on-delay of 0 ms passes at once', withBlocks(prog('A', 'Q', '', ...timerRungs(ton('T1'))),
+    [['T1', 'TON', 0]]), [st('', 'Q=0'), st('A=1', 'Q=1'), st('A=0', 'Q=0')]);
+add('ton_scan_rounding', 'The delay is rounded up to whole scans (scan time 20 ms, preset 50 ms)', withBlocks(prog('A', 'Q', '',
+    ...timerRungs(ton('T1'))), [['T1', 'TON', 50]], 20), [
+    st('A=1', 'Q=0 T1.ET=0'), st('', 'Q=0 T1.ET=20'), st('', 'Q=0 T1.ET=40'), st('', 'Q=1 T1.ET=50'),
+]);
+add('tof_delay', 'Off-delay timer', withBlocks(prog('A', 'Q', '', ...timerRungs(tof('T1'))), [['T1', 'TOF', 20]]), [
+    st('', 'Q=0'), st('A=1', 'Q=1 T1.ET=0'), st('A=0', 'Q=1 T1.ET=0'), st('', 'Q=1 T1.ET=10'), st('', 'Q=0 T1.ET=20'),
+    st('', 'Q=0 T1.ET=20'), st('A=1', 'Q=1 T1.ET=0'),
+]);
+add('tof_retrigger', 'The input comes back before the off-delay ends', withBlocks(prog('A', 'Q', '', ...timerRungs(tof('T1'))),
+    [['T1', 'TOF', 30]]), [
+    st('A=1', 'Q=1'), st('A=0', 'Q=1 T1.ET=0'), st('', 'Q=1 T1.ET=10'), st('A=1', 'Q=1 T1.ET=0'), st('A=0', 'Q=1 T1.ET=0'),
+    st('', 'Q=1 T1.ET=10'), st('', 'Q=1 T1.ET=20'), st('', 'Q=0 T1.ET=30'),
+]);
+add('tp_pulse', 'Pulse timer: a pulse of fixed length on a rising edge', withBlocks(prog('A', 'Q', '', ...timerRungs(tp('T1'))),
+    [['T1', 'TP', 30]]), [
+    st('A=1', 'Q=1 T1.ET=0'), st('', 'Q=1 T1.ET=10'), st('', 'Q=1 T1.ET=20'), st('', 'Q=0 T1.ET=30'), st('', 'Q=0 T1.ET=30'),
+    st('A=0', 'Q=0 T1.ET=0'), st('A=1', 'Q=1 T1.ET=0'),
+]);
+add('tp_not_retriggerable', 'A new rising edge during the pulse is ignored', withBlocks(prog('A', 'Q', '', ...timerRungs(tp('T1'))),
+    [['T1', 'TP', 30]]), [
+    st('A=1', 'Q=1 T1.ET=0'), st('A=0', 'Q=1 T1.ET=10'), st('A=1', 'Q=1 T1.ET=20'), st('', 'Q=0 T1.ET=30'), st('', 'Q=0'),
+]);
+add('tonoff_delays', 'Delay on and delay off in one block', withBlocks(prog('A', 'Q', '', ...timerRungs(tonoff('T1'))),
+    [['T1', 'TONOFF', 20, 30]]), [
+    st('A=1', 'Q=0'), st('', 'Q=0'), st('', 'Q=1'), st('A=0', 'Q=1'), st('', 'Q=1'), st('', 'Q=1'), st('', 'Q=0'),
+    st('A=1', 'Q=0'), st('A=0', 'Q=0'), st('', 'Q=0'),
+]);
+add('blink_flasher', 'Pulse generator: on for 20 ms, off for 30 ms while enabled', withBlocks(prog('A', 'Q', '',
+    ...timerRungs(blink('T1'))), [['T1', 'BLINK', 20, 30]]), [
+    st('', 'Q=0'), st('A=1', 'Q=1'), st('', 'Q=1'), st('', 'Q=0'), st('', 'Q=0'), st('', 'Q=0'), st('', 'Q=1'), st('', 'Q=1'),
+    st('A=0', 'Q=0'), st('A=1', 'Q=1'),
+]);
+add('timer_output_edge', 'An edge contact on a timer output gives a one scan pulse', withBlocks(prog('A', 'PULSE', '',
+    S(no('A'), ton('T1')), S(p('T1'), coil('PULSE'))), [['T1', 'TON', 20]]), [
+    st('A=1', 'PULSE=0'), st('', 'PULSE=0'), st('', 'PULSE=1'), st('', 'PULSE=0'), st('', 'PULSE=0'),
+]);
+add('timer_in_branch', 'A timer inside a branch is evaluated in every scan', withBlocks(prog('A B', 'Q', '',
+    S(P(S(no('A'), ton('T1')), no('B')), coil('Q'))), [['T1', 'TON', 20]]), [
+    st('A=1', 'Q=0'), st('', 'Q=0'), st('', 'Q=1'), st('A=0 B=1', 'Q=1'), st('B=0', 'Q=0'),
+]);
+add('ctu_count', 'Up counter with reset', withBlocks(prog('CLK RST', 'Q', '',
+    S(no('CLK'), ctu('C1')), S(no('C1'), coil('Q')), S(no('RST'), cres('C1'))), [['C1', 'CTU', 3]]), [
+    st('', 'C1.CV=0 Q=0'), st('CLK=1', 'C1.CV=1'), st('', 'C1.CV=1'), st('CLK=0', 'C1.CV=1'), st('CLK=1', 'C1.CV=2 Q=0'),
+    st('CLK=0', 'C1.CV=2'), st('CLK=1', 'C1.CV=3 C1=1 Q=1'), st('CLK=0', 'C1.CV=3 Q=1'), st('CLK=1', 'C1.CV=4 Q=1'),
+    st('RST=1 CLK=0', 'C1.CV=0 C1=0 Q=1'), st('', 'C1.CV=0 Q=0'), st('RST=0 CLK=1', 'C1.CV=1 Q=0'),
+]);
+add('ctu_reset_wins', 'Reset placed after the counter wins in the same scan', withBlocks(prog('CLK RST', 'Q', '',
+    S(no('CLK'), ctu('C1')), S(no('RST'), cres('C1'))), [['C1', 'CTU', 2]]), [
+    st('CLK=1', 'C1.CV=1'), st('CLK=0 RST=1', 'C1.CV=0'), st('CLK=1', 'C1.CV=0'), st('RST=0 CLK=0', 'C1.CV=0'),
+    st('CLK=1', 'C1.CV=1'),
+]);
+add('ctd_count', 'Down counter loads its preset and counts down to zero', withBlocks(prog('CLK LOAD', 'Q', '',
+    S(no('CLK'), ctd('C1')), S(no('LOAD'), cres('C1')), S(no('C1'), coil('Q'))), [['C1', 'CTD', 3]]), [
+    st('', 'C1.CV=3 Q=0'), st('CLK=1', 'C1.CV=2 Q=0'), st('CLK=0', 'C1.CV=2'), st('CLK=1', 'C1.CV=1'), st('CLK=0', 'C1.CV=1'),
+    st('CLK=1', 'C1.CV=0 C1=1 Q=1'), st('CLK=0', 'C1.CV=0 Q=1'), st('CLK=1', 'C1.CV=0 Q=1'),
+    st('LOAD=1 CLK=0', 'C1.CV=3 C1=0 Q=0'),
+]);
+add('ctud_parking', 'Up-down counter: cars in and out', withBlocks(prog('UP DOWN RST', 'FULL', '',
+    S(no('UP'), ctu('C1')), S(no('DOWN'), ctd('C1')), S(no('RST'), cres('C1')), S(no('C1'), coil('FULL'))),
+    [['C1', 'CTUD', 2]]), [
+    st('UP=1', 'C1.CV=1 FULL=0'), st('UP=0', 'C1.CV=1'), st('UP=1', 'C1.CV=2 FULL=1'), st('UP=0', 'C1.CV=2 FULL=1'),
+    st('DOWN=1', 'C1.CV=1 FULL=0'), st('DOWN=0', 'C1.CV=1'), st('DOWN=1', 'C1.CV=0'), st('DOWN=0', 'C1.CV=0'),
+    st('DOWN=1', 'C1.CV=0 FULL=0'), st('DOWN=0 UP=1', 'C1.CV=1'), st('UP=0 RST=1', 'C1.CV=0'),
+]);
+add('ctu_first_scan_counts', 'Power at the first scan counts as an edge', withBlocks(prog('A', '', '', S(no('A'), ctu('C1'))),
+    [['C1', 'CTU', 5]]), [st('A=1', 'C1.CV=1'), st('', 'C1.CV=1'), st('A=0', 'C1.CV=1')]);
+add('counter_contact_edge', 'A rising edge on a counter output', withBlocks(prog('CLK', 'PULSE', '',
+    S(no('CLK'), ctu('C1')), S(p('C1'), coil('PULSE'))), [['C1', 'CTU', 2]]), [
+    st('CLK=1', 'PULSE=0'), st('CLK=0', 'PULSE=0'), st('CLK=1', 'PULSE=1'), st('CLK=0', 'PULSE=0'), st('CLK=1', 'PULSE=0'),
+]);
+
 // Scenarios: events in time, the state after the scan that starts at t.
 const scenarios = [];
 const sc = (id, title, program, scenario, expect) => scenarios.push({id, title, program, scenario, expect});
@@ -238,6 +338,19 @@ sc('scenario_same_time_order', 'Events at the same time are applied in order', p
     events: [{t: 10, set: {A: 1}}, {t: 10, set: {A: 0}}, {t: 30, set: {A: 0}}, {t: 30, set: {A: 1}}],
     duration: 50,
 }, [at(10, 'Q', 0), at(20, 'Q', 0), at(30, 'Q', 1), at(50, 'Q', 1)]);
+const delayProgram = withBlocks(prog('START', 'Q', '', S(no('START'), ton('T1')), S(no('T1'), coil('Q'))),
+    [['T1', 'TON', 3000]]);
+sc('scenario_ton_3s', 'An on-delay of 3 seconds', delayProgram, {events: [{t: 100, set: {START: 1}}], duration: 4000}, [
+    at(100, 'Q', 0), at(3090, 'Q', 0), at(3100, 'Q', 1), at(4000, 'Q', 1), at(3090, 'T1.ET', 2990), at(3100, 'T1.ET', 3000),
+]);
+sc('scenario_ton_interrupted', 'The input drops before the delay ends', delayProgram, {
+    events: [{t: 0, set: {START: 1}}, {t: 2000, set: {START: 0}}, {t: 2100, set: {START: 1}}], duration: 6000,
+}, [at(2000, 'Q', 0), at(2090, 'T1.ET', 0), at(5090, 'Q', 0), at(5100, 'Q', 1), at(5100, 'T1.ET', 3000)]);
+sc('scenario_counter', 'Counting button presses', withBlocks(prog('BTN', 'Q', '',
+    S(p('BTN'), ctu('C1')), S(no('C1'), coil('Q'))), [['C1', 'CTU', 2]]), {
+    events: [{t: 100, set: {BTN: 1}}, {t: 120, set: {BTN: 0}}, {t: 200, set: {BTN: 1}}, {t: 220, set: {BTN: 0}}],
+    duration: 300,
+}, [at(90, 'C1.CV', 0), at(100, 'C1.CV', 1), at(190, 'C1.CV', 1), at(200, 'C1.CV', 2), at(200, 'Q', 1), at(300, 'C1.CV', 2)]);
 
 fs.writeFileSync(new URL('./cases.json', import.meta.url), JSON.stringify({cases, scenarios}, null, 1) + '\n');
 console.log(cases.length + ' cases, ' + scenarios.length + ' scenarios');

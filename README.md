@@ -4,9 +4,10 @@ PLCLab is a programmable logic controller (PLC) simulator for Moodle: ladder pro
 cycle, process scenes and auto-graded questions. This is the filter, the core of the PLCLab family
 (`filter_plclab`, `tiny_plclab`, `qtype_plclab`).
 
-Status: phase A (0.2.0, alpha). Bit logic: contacts, coils, set and reset, edge contacts, a deterministic scan cycle, a
-ladder editor with power-flow colouring, Run / Stop / Step and a tag monitor, six exercises. Timers, counters,
-arithmetic and process scenes follow the plan in `docs/moodle-plclab/PLAN-00-plclab.md` of the codelabedu workspace; the
+Status: phase B (0.3.0, alpha). Bit logic (contacts, coils, set and reset, edge contacts), timers (TON, TOF, TP,
+TONOFF, BLINK) and counters (CTU, CTD, CTUD) on a deterministic scan cycle, a ladder editor with power-flow colouring,
+Run / Stop / Step with a speed menu, a tag and block monitor, a timing diagram with a cursor and thirteen exercises.
+Arithmetic, analogue signals and process scenes follow the plan in `docs/moodle-plclab/PLAN-00-plclab.md` of the codelabedu workspace; the
 rules of execution are in `docs/SEMANTICS.md`.
 
 Tests: `node --import ./tests/register.mjs --test "tests/unit/*.test.mjs"`. The golden cases are written by

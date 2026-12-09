@@ -1,4 +1,4 @@
-# PLCLab semantics (phase A)
+# PLCLab semantics (phases A and B)
 
 This file is the single source of truth for how a plclab-v1 program runs. The JavaScript engine
 (`amd/src/engine/scan.js`) and the PHP engine of `qtype_plclab` (`classes/local/engine.php`) both follow it, and every
@@ -61,6 +61,51 @@ A coil passes the power on, so it may stand inside a series or a branch; the usu
 7. **Initial state.** All tags are 0 before the first scan. The input image of the first scan is the scenario state at
    `t = 0` (inputs not mentioned are 0).
 8. **Memory (`M`) tags.** They keep their value between scans, like outputs.
+
+## Function blocks (phase B)
+
+A program may list blocks: `"blocks": [{"name": "T1", "type": "TON", "pt": 3000}]`. A block has a name (not a tag name),
+a type, a preset `pt` (milliseconds for a timer, a count for a counter) and, for TONOFF and BLINK, a second preset `pt2`
+in milliseconds. A function block instruction names its block; `no`, `nc`, `p` and `n` may also name a block and then
+read its output Q. A coil, `set` or `reset` may not write a block (`unknown tag`).
+
+| Instruction | Block type | Input power | Output power |
+|---|---|---|---|
+| `ton` | TON | IN | Q |
+| `tof` | TOF | IN | Q |
+| `tp` | TP | IN | Q |
+| `tonoff` | TONOFF | IN | Q |
+| `blink` | BLINK | enable | Q |
+| `ctu` | CTU or CTUD | count up | CV >= PV |
+| `ctd` | CTD or CTUD | count down | CV <= 0 |
+| `cres` | any counter | reset | the incoming power |
+
+A timer block is driven by one instruction. A counter block may have one `ctu`, one `ctd` and one `cres`. A block that is
+used twice is not valid (`block used twice X`).
+
+**Time.** Every scan adds `scanMs` to the elapsed time ET of a running timer. A timer output changes in the scan in which
+ET has reached the preset, so a preset that is not a multiple of `scanMs` is rounded up (preset 50 ms and scan 20 ms: Q
+rises at the fourth scan after the input, at 60 ms). Presets are 0 to 3 600 000 ms (BLINK: at least 1 ms).
+
+- **TON** (on-delay): while IN is 1, ET counts from 0 at the first scan with IN = 1; Q = 1 when ET >= PT. IN = 0 gives ET = 0, Q = 0.
+  PT = 0: Q follows IN in the same scan.
+- **TOF** (off-delay): Q = 1 while IN is 1. At the first scan with IN = 0, ET restarts from 0; Q stays 1 until ET >= PT. At the start of
+  a run Q = 0. PT = 0: Q falls at once.
+- **TP** (pulse): a rising edge of IN while no pulse runs starts a pulse of PT ms (Q = 1 in the scan of the edge, Q = 0 when ET
+  reaches PT). IN is ignored during the pulse (not retriggerable). PT = 0: no pulse.
+- **TONOFF**: Q becomes 1 after IN has been 1 for PT ms and becomes 0 after IN has been 0 for PT2 ms; shorter changes of IN are
+  filtered out.
+- **BLINK** (pulse generator): while the enable is 1, Q is 1 for PT ms, then 0 for PT2 ms, repeating, and starts with the on phase
+  in the scan where the enable rises. Enable 0 gives Q = 0 and restarts the cycle.
+- **Counters** count rising edges of the power at the instruction (the edge memory starts at 0, so power at the first scan
+  counts as one edge). CV is limited to 0 to 32767: it does not go below 0. CTU and CTUD start at 0, CTD starts at PV. `cres`
+  sets CV to 0 (CTD: to PV) while its power is 1; it works in rung order, so a reset placed after a count instruction wins
+  in the same scan. The output of a contact on a block is Q: CV >= PV for CTU and CTUD, CV <= 0 for CTD.
+- **Rung order** applies as everywhere: a contact on a block placed before the block in the program sees the value of the
+  previous scan.
+
+**Readable values.** A scenario check and the golden cases can read, besides the tags, the output of a block by its name,
+the elapsed time of a timer as `NAME.ET` and the count of a counter as `NAME.CV`.
 
 ## Scenario
 

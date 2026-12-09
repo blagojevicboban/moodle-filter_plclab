@@ -25,7 +25,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validate, rungText} from '../../amd/src/engine/program.js';
 import {insertAfter, insertBranch, replaceLeaf, removeLeaf, addRung, removeRung, moveRung, addTag, removeTag, nextAddress,
-    leafPaths, usedTags, nodeAt, isLocked, isAllowed} from '../../amd/src/engine/edit.js';
+    leafPaths, usedTags, nodeAt, isLocked, isAllowed, blockFor, drivesBlock, changeBlock, removeBlock} from '../../amd/src/engine/edit.js';
 
 const base = () => ({
     schema: 'plclab-v1',
@@ -150,4 +150,37 @@ test('constraints', () => {
     assert.equal(isAllowed(base(), 'set'), true);
     assert.equal(isLocked(program, 1), true);
     assert.equal(isLocked(program, 0), false);
+});
+
+test('function blocks: choose, create, change and remove', () => {
+    let program = base();
+    let chosen = blockFor(program, 'ton', 'A');
+    assert.equal(chosen.name, 'T1');
+    assert.deepEqual(chosen.program.blocks, [{name: 'T1', type: 'TON', pt: 1000}]);
+    let res = insertAfter(chosen.program, 0, null, {ton: 'T1'});
+    program = res.program;
+    assert.equal(validate(program), null);
+    assert.equal(drivesBlock(program, 'ton', 'T1'), true);
+    assert.equal(drivesBlock(program, 'tof', 'T1'), true, 'one timer instruction per block');
+    // A second timer gets a new block, a contact on the block is allowed.
+    chosen = blockFor(program, 'ton', 'T1');
+    assert.equal(chosen.name, 'T2');
+    res = insertAfter(chosen.program, 0, [0], {no: 'T2'});
+    assert.equal(validate(res.program), null);
+    // A counter used by ctu gets a ctd on the same block once it is a CTUD.
+    let counter = blockFor(program, 'ctu', '');
+    assert.equal(counter.name, 'C1');
+    program = insertAfter(counter.program, 0, null, {ctu: 'C1'}).program;
+    assert.equal(blockFor(program, 'ctd', 'C1').name, 'C2');
+    assert.equal(changeBlock(program, 'C1', {type: 'TON'}), null, 'a counter cannot become a timer in use');
+    const updown = changeBlock(program, 'C1', {type: 'CTUD', pt: 7});
+    assert.deepEqual(updown.blocks[1], {name: 'C1', type: 'CTUD', pt: 7});
+    assert.equal(blockFor(updown, 'ctd', 'C1').name, 'C1');
+    assert.equal(changeBlock(program, 'T1', {pt: 99}).blocks[0].pt, 99);
+    assert.equal(changeBlock(program, 'T1', {pt: -5}), null);
+    assert.equal(changeBlock(program, 'NOPE', {pt: 5}), null);
+    const retyped = changeBlock(program, 'T1', {type: 'TONOFF'});
+    assert.equal(retyped, null, 'the ton instruction needs a TON block');
+    assert.equal(removeBlock(program, 'T1'), null, 'a used block cannot be removed');
+    assert.equal(removeBlock(blockFor(base(), 'tp', '').program, 'T1').blocks.length, 0);
 });

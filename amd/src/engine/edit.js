@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {LEAVES} from './program';
+import {LEAVES, BLOCK_TYPES, BLOCK_OF, MAX_BLOCKS, validate} from './program';
 
 const AREAS = ['I', 'Q', 'M'];
 
@@ -418,6 +418,123 @@ export function removeTag(program, name) {
     }
     const next = clone(program);
     next.tags = next.tags.filter((tag) => tag.name !== name);
+    return next;
+}
+
+/** Preset values of a new block, by type: pt (ms for a timer, a count for a counter) and pt2 where the type has one. */
+const DEFAULT_PRESETS = {
+    TON: {pt: 1000}, TOF: {pt: 1000}, TP: {pt: 1000}, TONOFF: {pt: 1000, pt2: 1000}, BLINK: {pt: 500, pt2: 500},
+    CTU: {pt: 5}, CTD: {pt: 5}, CTUD: {pt: 5},
+};
+
+/**
+ * The first free name for a new block: T1, T2, ... for timers and C1, C2, ... for counters.
+ *
+ * @param {object} program program
+ * @param {string} type block type
+ * @returns {string}
+ */
+export function nextBlockName(program, type) {
+    const prefix = BLOCK_TYPES[type] === 'timer' ? 'T' : 'C';
+    const taken = new Set([...program.tags.map((tag) => tag.name), ...(program.blocks || []).map((block) => block.name)]);
+    let i = 1;
+    while (taken.has(prefix + i)) {
+        i++;
+    }
+    return prefix + i;
+}
+
+/**
+ * Whether an instruction of a kind already drives a block (a timer by one instruction, a counter by one per kind).
+ *
+ * @param {object} program program
+ * @param {string} kind instruction (ton, ctu, ...)
+ * @param {string} name block name
+ * @returns {boolean}
+ */
+export function drivesBlock(program, kind, name) {
+    const timer = LEAVES[kind] === 'timer';
+    let found = false;
+    const walk = (node) => {
+        if (isList(node)) {
+            node[listKey(node)].forEach(walk);
+            return;
+        }
+        const key = Object.keys(node)[0];
+        if (node[key] === name && (timer ? LEAVES[key] === 'timer' : key === kind)) {
+            found = true;
+        }
+    };
+    program.rungs.forEach((rung) => walk(rung.logic));
+    return found;
+}
+
+/**
+ * Choose the block for a new function block instruction: the named block when its type fits and it is not driven by
+ * the same kind of instruction yet, otherwise the first such block, otherwise a new block with default presets.
+ *
+ * @param {object} program program
+ * @param {string} kind instruction (ton, ctu, ...)
+ * @param {string} preferred name of the block the user chose (may be a tag name or empty)
+ * @returns {(object|null)} {program, name}, or null when there are too many blocks
+ */
+export function blockFor(program, kind, preferred) {
+    const free = (block) => BLOCK_OF[kind].includes(block.type) && !drivesBlock(program, kind, block.name);
+    const blocks = program.blocks || [];
+    const chosen = blocks.find((block) => block.name === preferred && free(block)) || blocks.find(free);
+    if (chosen) {
+        return {program, name: chosen.name};
+    }
+    if (blocks.length >= MAX_BLOCKS) {
+        return null;
+    }
+    const type = BLOCK_OF[kind][0];
+    const name = nextBlockName(program, type);
+    const next = clone(program);
+    next.blocks = blocks.concat([{name, type, ...DEFAULT_PRESETS[type]}]);
+    return {program: next, name};
+}
+
+/**
+ * A block as a different type, or with another preset. Returns null when the result is not a valid program.
+ *
+ * @param {object} program program
+ * @param {string} name block name
+ * @param {object} change fields to set: type, pt or pt2
+ * @returns {(object|null)}
+ */
+export function changeBlock(program, name, change) {
+    const next = clone(program);
+    const block = (next.blocks || []).find((candidate) => candidate.name === name);
+    if (!block) {
+        return null;
+    }
+    Object.assign(block, change);
+    if (change.type !== undefined) {
+        const defaults = DEFAULT_PRESETS[change.type];
+        block.pt = Number.isInteger(block.pt) ? block.pt : defaults.pt;
+        if (defaults.pt2 === undefined) {
+            delete block.pt2;
+        } else if (!Number.isInteger(block.pt2)) {
+            block.pt2 = defaults.pt2;
+        }
+    }
+    return validate(next) === null ? next : null;
+}
+
+/**
+ * Remove a block that no instruction uses.
+ *
+ * @param {object} program program
+ * @param {string} name block name
+ * @returns {(object|null)} the new program, or null when the block is used
+ */
+export function removeBlock(program, name) {
+    if (usedTags(program).has(name)) {
+        return null;
+    }
+    const next = clone(program);
+    next.blocks = (next.blocks || []).filter((block) => block.name !== name);
     return next;
 }
 

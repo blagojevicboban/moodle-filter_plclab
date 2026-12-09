@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 - 2026-12-09 (alpha)
+- Timers TON, TOF, TP, TONOFF (delay on and off in one block) and BLINK (pulse generator) and counters CTU, CTD and
+  CTUD (a CTU instruction and a CTD instruction on one block, CRES resets), in both engines. Blocks are listed in
+  `program.blocks` and a contact may read the output of a block by its name. Virtual time only: a delay is rounded up
+  to whole scans. The rules are in docs/SEMANTICS.md.
+- Ladder: function blocks are drawn as boxes with the elapsed time or the count under them, updated while the
+  program runs. A table of function blocks under the tag monitor edits presets, counter types and deletes unused
+  blocks. Inserting an instruction creates its block when none is free.
+- Timing diagram with a cursor (click, arrow keys, Home, End) and a window of 2 to 60 seconds; the speed of a run
+  (0.5x to 10x) and Stop never change a result, because everything is computed in virtual time.
+- Seven exercises: on-delay, off-delay, delay on and off, flasher, up-down counter, pulse timer and batch counter.
+- 18 more golden cases and 3 more scenarios, also run by the PHP engine; the area menu of the tag form now shows its
+  texts.
+
 ## 0.2.0 - 2026-12-09 (alpha)
 - Scan engine (`engine/scan.js`): deterministic scan cycle with contacts (normally open, normally closed, rising and
   falling edge), coils (plain, negated, set, reset), series and parallel branches, and a flow of power per node.

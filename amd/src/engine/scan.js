@@ -24,7 +24,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {LEAVES} from './program';
+import {LEAVES, BLOCK_TYPES, MAX_COUNT} from './program';
 
 export const DEFAULT_SCAN_MS = 10;
 
@@ -32,12 +32,18 @@ export const DEFAULT_SCAN_MS = 10;
  * Compile a valid program.
  *
  * @param {object} program a program that passed validate()
- * @returns {{tags: object[], index: Object<string, number>, rungs: object[], nodes: number, edges: number, scanMs: number}}
+ * @returns {{tags: object[], index: Object<string, number>, blocks: object[], bindex: Object<string, number>,
+ *            rungs: object[], nodes: number, edges: number, scanMs: number}}
  */
 export function compile(program) {
     const index = {};
     program.tags.forEach((tag, i) => {
         index[tag.name] = i;
+    });
+    const blocks = (program.blocks || []).map((block) => ({...block}));
+    const bindex = {};
+    blocks.forEach((block, i) => {
+        bindex[block.name] = i;
     });
     let nodes = 0;
     let edges = 0;
@@ -47,7 +53,8 @@ export function compile(program) {
         if (key === 'series' || key === 'parallel') {
             return {id, kind: key, children: node[key].map(build)};
         }
-        const leaf = {id, kind: key, tag: index[node[key]], edge: -1};
+        const name = node[key];
+        const leaf = {id, kind: key, tag: name in index ? index[name] : -1, block: name in bindex ? bindex[name] : -1, edge: -1};
         if (key === 'p' || key === 'n') {
             leaf.edge = edges++;
         }
@@ -56,28 +63,175 @@ export function compile(program) {
     const rungs = program.rungs.map((rung) => build(rung.logic));
     const scanMs = program.meta && Number.isInteger(program.meta.scanMs) && program.meta.scanMs > 0 ?
         program.meta.scanMs : DEFAULT_SCAN_MS;
-    return {tags: program.tags, index, rungs, nodes, edges, scanMs};
+    return {tags: program.tags, index, blocks, bindex, rungs, nodes, edges, scanMs};
 }
 
 /**
  * A fresh run: every tag 0, time 0, no scan done yet.
  *
  * @param {object} compiled result of compile()
- * @returns {{values: number[], memory: number[], flow: number[], rungPower: number[], scans: number, time: number}}
+ * @returns {{values: number[], memory: number[], blocks: object[], flow: number[], rungPower: number[], scans: number,
+ *            time: number}}
  */
 export function createState(compiled) {
     return {
         values: compiled.tags.map(() => 0),
+        blocks: compiled.blocks.map(freshBlock),
         memory: new Array(compiled.edges).fill(0),
         flow: new Array(compiled.nodes).fill(0),
         rungPower: new Array(compiled.rungs.length).fill(0),
         scans: 0,
         time: 0,
+        defs: compiled.blocks,
+        dt: compiled.scanMs,
     };
 }
 
 /**
- * Evaluate one leaf: a contact or a coil.
+ * The memory of a function block at the start of a run.
+ *
+ * @param {object} def block definition {name, type, pt, pt2}
+ * @returns {{et: number, q: number, prev: number, run: number, cv: number, pu: number, pd: number}}
+ */
+function freshBlock(def) {
+    const down = def.type === 'CTD';
+    return {
+        et: def.type === 'TOF' ? def.pt : 0, q: down && def.pt <= 0 ? 1 : 0, prev: 0, run: 0, cv: down ? def.pt : 0, pu: 0, pd: 0,
+    };
+}
+
+/** Timer blocks: each steps the memory st by one scan of dt ms with the incoming power and returns Q. */
+const TIMERS = {
+    TON: (def, st, power, dt) => {
+        st.et = power && st.prev ? Math.min(st.et + dt, def.pt) : 0;
+        st.q = power && st.et >= def.pt ? 1 : 0;
+        return st.q;
+    },
+    TOF: (def, st, power, dt) => {
+        st.et = power || st.prev ? 0 : Math.min(st.et + dt, def.pt);
+        st.q = power || st.et < def.pt ? 1 : 0;
+        return st.q;
+    },
+    TP: (def, st, power, dt) => {
+        if (st.run) {
+            st.et = Math.min(st.et + dt, def.pt);
+            st.run = st.et >= def.pt ? 0 : 1;
+        } else if (power && !st.prev && def.pt > 0) {
+            st.run = 1;
+            st.et = 0;
+        } else if (!power) {
+            st.et = 0;
+        }
+        st.q = st.run;
+        return st.q;
+    },
+    TONOFF: (def, st, power, dt) => {
+        if (power) {
+            st.et = st.prev ? Math.min(st.et + dt, def.pt) : 0;
+            st.q = st.et >= def.pt ? 1 : st.q;
+        } else {
+            st.et = st.prev ? 0 : Math.min(st.et + dt, def.pt2);
+            st.q = st.et >= def.pt2 ? 0 : st.q;
+        }
+        return st.q;
+    },
+    // On for pt, off for pt2 while the input is 1; it starts with the on phase.
+    BLINK: (def, st, power, dt) => {
+        if (!power) {
+            st.q = 0;
+            st.et = 0;
+        } else if (!st.prev) {
+            st.q = 1;
+            st.et = 0;
+        } else {
+            st.et += dt;
+            if (st.et >= (st.q ? def.pt : def.pt2)) {
+                st.q = st.q ? 0 : 1;
+                st.et = 0;
+            }
+        }
+        return st.q;
+    },
+};
+
+/**
+ * Step a timer block by one scan.
+ *
+ * @param {object} def block definition
+ * @param {object} st block memory (changed in place)
+ * @param {number} power incoming power, 0 or 1
+ * @param {number} dt scan time in ms
+ * @returns {number} the output Q
+ */
+function stepTimer(def, st, power, dt) {
+    const q = TIMERS[def.type](def, st, power, dt);
+    st.prev = power;
+    return q;
+}
+
+/**
+ * Evaluate a counter instruction: ctu counts up and ctd counts down on a rising edge of the power, cres resets.
+ * The done bit is Q: the preset reached (CTU, CTUD) or zero reached (CTD).
+ *
+ * @param {object} node compiled leaf
+ * @param {number} power incoming power
+ * @param {object} state run state
+ * @returns {number} outgoing power: the done bit of the count direction, or the incoming power for cres
+ */
+function stepCounter(node, power, state) {
+    const def = state.defs[node.block];
+    const st = state.blocks[node.block];
+    let out = power;
+    if (node.kind === 'ctu') {
+        st.cv = power && !st.pu ? Math.min(st.cv + 1, MAX_COUNT) : st.cv;
+        st.pu = power;
+        out = st.cv >= def.pt ? 1 : 0;
+    } else if (node.kind === 'ctd') {
+        st.cv = power && !st.pd ? Math.max(st.cv - 1, 0) : st.cv;
+        st.pd = power;
+        out = st.cv <= 0 ? 1 : 0;
+    } else if (power) {
+        st.cv = def.type === 'CTD' ? def.pt : 0;
+    }
+    st.q = def.type === 'CTD' ? Number(st.cv <= 0) : Number(st.cv >= def.pt);
+    return out;
+}
+
+/**
+ * The value a contact reads: a tag, or the output of a block.
+ *
+ * @param {object} node compiled leaf
+ * @param {object} state run state
+ * @returns {number}
+ */
+function readValue(node, state) {
+    return node.tag >= 0 ? state.values[node.tag] : state.blocks[node.block].q;
+}
+
+/**
+ * Evaluate a contact.
+ *
+ * @param {object} node compiled leaf (no, nc, p, n)
+ * @param {number} power incoming power, 0 or 1
+ * @param {object} state the run state
+ * @returns {number} outgoing power
+ */
+function evaluateContact(node, power, state) {
+    const value = readValue(node, state);
+    if (node.kind === 'no') {
+        return power && value ? 1 : 0;
+    }
+    if (node.kind === 'nc') {
+        return power && !value ? 1 : 0;
+    }
+    const before = state.memory[node.edge];
+    state.memory[node.edge] = value;
+    const edge = node.kind === 'p' ? value === 1 && before === 0 : value === 0 && before === 1;
+    return power && edge ? 1 : 0;
+}
+
+/**
+ * Evaluate one leaf: a contact, a coil or a function block.
  *
  * @param {object} node compiled leaf
  * @param {number} power incoming power, 0 or 1
@@ -85,35 +239,23 @@ export function createState(compiled) {
  * @returns {number} outgoing power
  */
 function evaluateLeaf(node, power, state) {
+    const role = LEAVES[node.kind];
+    if (role === 'timer') {
+        return stepTimer(state.defs[node.block], state.blocks[node.block], power, state.dt);
+    }
+    if (role === 'counter') {
+        return stepCounter(node, power, state);
+    }
+    if (role === 'contact') {
+        return evaluateContact(node, power, state);
+    }
     const values = state.values;
-    const value = values[node.tag];
-    switch (node.kind) {
-        case 'no':
-            return power && value ? 1 : 0;
-        case 'nc':
-            return power && !value ? 1 : 0;
-        case 'p':
-        case 'n': {
-            const before = state.memory[node.edge];
-            state.memory[node.edge] = value;
-            const edge = node.kind === 'p' ? value === 1 && before === 0 : value === 0 && before === 1;
-            return power && edge ? 1 : 0;
-        }
-        case 'coil':
-            values[node.tag] = power;
-            break;
-        case 'ncoil':
-            values[node.tag] = power ? 0 : 1;
-            break;
-        case 'set':
-            if (power) {
-                values[node.tag] = 1;
-            }
-            break;
-        default:
-            if (power) {
-                values[node.tag] = 0;
-            }
+    if (node.kind === 'coil') {
+        values[node.tag] = power;
+    } else if (node.kind === 'ncoil') {
+        values[node.tag] = power ? 0 : 1;
+    } else if (power) {
+        values[node.tag] = node.kind === 'set' ? 1 : 0;
     }
     return power;
 }
@@ -183,7 +325,7 @@ function primeEdges(compiled, state) {
         if (node.children) {
             node.children.forEach(walk);
         } else if (node.edge >= 0) {
-            state.memory[node.edge] = state.values[node.tag];
+            state.memory[node.edge] = readValue(node, state);
         }
     };
     compiled.rungs.forEach(walk);
@@ -200,6 +342,15 @@ export function snapshot(compiled, state) {
     const out = {};
     compiled.tags.forEach((tag, i) => {
         out[tag.name] = state.values[i];
+    });
+    compiled.blocks.forEach((block, i) => {
+        const st = state.blocks[i];
+        out[block.name] = st.q;
+        if (BLOCK_TYPES[block.type] === 'timer') {
+            out[block.name + '.ET'] = st.et;
+        } else {
+            out[block.name + '.CV'] = st.cv;
+        }
     });
     return out;
 }

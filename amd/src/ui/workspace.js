@@ -23,17 +23,23 @@
 
 import Templates from 'core/templates';
 import Notification from 'core/notification';
-import {validate, doubleCoils, LEAVES} from '../engine/program';
+import {validate, doubleCoils, LEAVES, BLOCK_TYPES, BLOCK_OF} from '../engine/program';
 import {compile, createState, scan} from '../engine/scan';
 import * as Edit from '../engine/edit';
-import {renderRung, updateFlow, leafElement} from './ladder';
+import {renderRung, updateFlow, updateBlocks, leafElement} from './ladder';
+import {Trace, drawTiming, readout, LABEL_W, PLOT_W} from './timing';
 import {History} from './history';
 import {PRESETS, findPreset} from './presets';
 import {t} from './strings';
 
 const FRAME_MS = 50;
 const KINDS = Object.keys(LEAVES);
-const SYMBOLS = {no: 'NO', nc: 'NC', p: 'P', n: 'N', coil: '( )', ncoil: '(/)', set: '(S)', reset: '(R)'};
+const SYMBOLS = {
+    no: 'NO', nc: 'NC', p: 'P', n: 'N', coil: '( )', ncoil: '(/)', set: '(S)', reset: '(R)',
+    ton: 'TON', tof: 'TOF', tp: 'TP', tonoff: 'TON/OF', blink: 'BLK', ctu: 'CTU', ctd: 'CTD', cres: 'CRES',
+};
+const COUNTER_TYPES = ['CTU', 'CTD', 'CTUD'];
+const MAX_FRAME_SCANS = 500;
 const AREAS = ['I', 'Q', 'M'];
 
 let counter = 0;
@@ -65,6 +71,14 @@ function presetGroups(selected) {
  */
 const isCoil = (kind) => LEAVES[kind] === 'coil';
 
+/**
+ * Whether an instruction is a function block (timer or counter) that needs a block, not a tag.
+ *
+ * @param {string} kind instruction
+ * @returns {boolean}
+ */
+const isBlockKind = (kind) => LEAVES[kind] === 'timer' || LEAVES[kind] === 'counter';
+
 export class Workspace {
     /**
      * @param {Element} root container to fill
@@ -86,6 +100,11 @@ export class Workspace {
         this.switches = {};
         this.pushes = {};
         this.token = 0;
+        this.speed = 1;
+        this.carry = 0;
+        this.windowMs = 10000;
+        this.cursor = null;
+        this.trace = null;
         this.ready = this.render().catch(Notification.exception);
     }
 
@@ -177,6 +196,8 @@ export class Workspace {
         const token = ++this.token;
         this.compiled = compile(this.program);
         this.state = createState(this.compiled);
+        this.trace = new Trace(this.compiled);
+        this.cursor = null;
         this.buildLadder();
         this.fillTagSelect();
         this.showWarnings();
@@ -255,10 +276,26 @@ export class Workspace {
             option.textContent = tag.name + ' (' + tag.addr + ')';
             select.appendChild(option);
         });
-        if (!this.program.tags.some((tag) => tag.name === this.tagName)) {
+        (this.program.blocks || []).forEach((block) => {
+            const option = document.createElement('option');
+            option.value = block.name;
+            option.textContent = block.name + ' (' + block.type + ')';
+            select.appendChild(option);
+        });
+        if (!this.hasName(this.tagName)) {
             this.tagName = this.program.tags.length > 0 ? this.program.tags[0].name : '';
         }
         select.value = this.tagName;
+    }
+
+    /**
+     * Whether a name is a tag or a function block of the program.
+     *
+     * @param {string} name name
+     * @returns {boolean}
+     */
+    hasName(name) {
+        return this.program.tags.some((tag) => tag.name === name) || (this.program.blocks || []).some((b) => b.name === name);
     }
 
     /**
@@ -302,6 +339,21 @@ export class Workspace {
                 deleteLabel: t('deletetagof', tag.name),
             })),
             areas: AREAS.map((value) => ({value, label: t('area_' + value)})),
+            hasBlocks: (this.program.blocks || []).length > 0,
+            blocks: (this.program.blocks || []).map((block) => ({
+                name: block.name,
+                type: block.type,
+                isCounter: BLOCK_TYPES[block.type] === 'counter',
+                typeOptions: COUNTER_TYPES.map((value) => ({value, selected: value === block.type})),
+                pt: block.pt,
+                pt2: block.pt2,
+                hasPt2: block.pt2 !== undefined,
+                deletable: this.editable && !used.has(block.name),
+                typeLabel: t('blocktypeof', block.name),
+                presetLabel: t('presetof', block.name),
+                preset2Label: t('preset2of', block.name),
+                deleteLabel: t('deleteblockof', block.name),
+            })),
         });
         Templates.replaceNodeContents(box, html.html, html.js);
     }
@@ -333,6 +385,7 @@ export class Workspace {
         const inputs = this.effectiveInputs();
         for (let i = 0; i < count; i++) {
             scan(this.compiled, this.state, inputs);
+            this.trace.record(this.state);
         }
         this.refresh();
     }
@@ -345,6 +398,9 @@ export class Workspace {
             return;
         }
         updateFlow(this.region('ladder'), this.state.flow, (leaf, on) => this.labelLeaf(leaf, on));
+        updateBlocks(this.region('ladder'), this.compiled.blocks, this.state.blocks);
+        this.refreshBlockRows();
+        this.refreshTiming();
         this.root.querySelectorAll('tr[data-tag] .plclab-value').forEach((cell) => {
             const tag = cell.closest('tr').getAttribute('data-tag');
             const value = this.state.values[this.compiled.index[tag]];
@@ -359,19 +415,112 @@ export class Workspace {
     }
 
     /**
+     * Update the output and the value cells of the function block table.
+     */
+    refreshBlockRows() {
+        this.root.querySelectorAll('tr[data-block]').forEach((row) => {
+            const i = this.compiled.bindex[row.getAttribute('data-block')];
+            if (i === undefined) {
+                return;
+            }
+            const st = this.state.blocks[i];
+            const timer = BLOCK_TYPES[this.compiled.blocks[i].type] === 'timer';
+            const out = row.querySelector('.plclab-block-q');
+            out.textContent = String(st.q);
+            out.classList.toggle('plclab-value-on', st.q === 1);
+            row.querySelector('.plclab-block-v').textContent = String(timer ? st.et : st.cv);
+        });
+    }
+
+    /**
+     * Draw the timing diagram and its readout (only while the section is open).
+     */
+    refreshTiming() {
+        const box = this.region('timing');
+        const section = this.region('timingbox');
+        if (!box || !section || !section.open) {
+            return;
+        }
+        const drawn = drawTiming(box, this.trace, {windowMs: this.windowMs, cursor: this.cursor});
+        this.region('timingreadout').textContent = readout(this.trace, drawn.cursor);
+        this.region('timingfollow').hidden = this.cursor === null;
+    }
+
+    /**
+     * Move the cursor of the timing diagram to a time (null: follow the latest scan).
+     *
+     * @param {(number|null)} time ms
+     */
+    moveCursor(time) {
+        this.cursor = time;
+        this.refreshTiming();
+    }
+
+    /**
+     * Click on the timing diagram: put the cursor at the time under the pointer.
+     *
+     * @param {MouseEvent} e click
+     */
+    timingClick(e) {
+        const svg = e.target.closest('.plclab-timing-svg');
+        if (!svg || this.trace.length === 0) {
+            return;
+        }
+        const box = svg.getBoundingClientRect();
+        const vb = svg.viewBox.baseVal;
+        const x = ((e.clientX - box.left) / box.width) * vb.width;
+        const {last} = this.trace.span();
+        const end = Math.max(last + this.trace.scanMs, this.windowMs);
+        const time = end - this.windowMs + ((x - LABEL_W) / PLOT_W) * this.windowMs;
+        this.moveCursor(Math.floor(time / this.trace.scanMs) * this.trace.scanMs);
+    }
+
+    /**
+     * Keys on the timing diagram: arrows move the cursor by a scan (Shift: ten scans), Home and End go to the ends,
+     * Escape follows the run again.
+     *
+     * @param {KeyboardEvent} e key down
+     * @returns {boolean} whether the key was used
+     */
+    timingKey(e) {
+        if (this.trace.length === 0) {
+            return false;
+        }
+        const {first, last} = this.trace.span();
+        const now = this.cursor === null ? last : this.cursor;
+        const step = this.trace.scanMs * (e.shiftKey ? 10 : 1);
+        const moves = {
+            ArrowLeft: Math.max(first, now - step), ArrowRight: Math.min(last, now + step), Home: first, End: last,
+        };
+        if (e.key === 'Escape') {
+            this.moveCursor(null);
+        } else if (moves[e.key] !== undefined) {
+            this.moveCursor(moves[e.key]);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * Start the run: scans are done in real time (a frame every 50 ms, several scans per frame).
      */
     run() {
         if (this.timer || !this.program) {
             return;
         }
-        const perFrame = Math.max(1, Math.round(FRAME_MS / this.compiled.scanMs));
         this.timer = window.setInterval(() => {
             if (!this.root.isConnected) {
                 this.stop();
                 return;
             }
-            this.tick(perFrame);
+            // Virtual time runs at "speed" times real time; the fraction of a scan is carried to the next frame.
+            this.carry += (FRAME_MS * this.speed) / this.compiled.scanMs;
+            const count = Math.min(Math.floor(this.carry), MAX_FRAME_SCANS);
+            this.carry = Math.min(this.carry - count, 1);
+            if (count > 0) {
+                this.tick(count);
+            }
         }, FRAME_MS);
         this.refresh();
     }
@@ -395,6 +544,9 @@ export class Workspace {
             return;
         }
         this.state = createState(this.compiled);
+        this.trace = new Trace(this.compiled);
+        this.cursor = null;
+        this.carry = 0;
         this.refresh();
     }
 
@@ -521,6 +673,10 @@ export class Workspace {
      * @param {Event} e click
      */
     onClick(e) {
+        if (e.target.closest('.plclab-timing-svg')) {
+            this.timingClick(e);
+            return;
+        }
         const target = e.target.closest('[data-action], .plclab-leaf');
         if (!target || !this.root.contains(target)) {
             return;
@@ -550,6 +706,8 @@ export class Workspace {
             selectrung: () => this.select(Number(target.getAttribute('data-rung')), null, false),
             addtag: () => this.addTagOp(),
             deltag: () => this.removeTagOp(target.getAttribute('data-tag')),
+            delblock: () => this.removeBlockOp(target.getAttribute('data-block')),
+            timingfollow: () => this.moveCursor(null),
         };
         if (handlers[action]) {
             Promise.resolve(handlers[action]()).catch(Notification.exception);
@@ -570,6 +728,13 @@ export class Workspace {
             this.insertMode = target.value;
         } else if (action === 'switch') {
             this.switches[target.getAttribute('data-tag')] = target.checked;
+        } else if (action === 'speed') {
+            this.speed = Number(target.value);
+        } else if (action === 'window') {
+            this.windowMs = Number(target.value) * 1000;
+            this.refreshTiming();
+        } else if (action === 'blockpreset' || action === 'blocktype') {
+            this.blockChanged(target).catch(Notification.exception);
         } else if (target.getAttribute('data-region') === 'tagselect') {
             this.tagChosen(target.value).catch(Notification.exception);
         }
@@ -609,7 +774,13 @@ export class Workspace {
      * @param {KeyboardEvent} e key down
      */
     onKeydown(e) {
-        if (e.target.matches('input[type="text"], select, textarea')) {
+        if (e.target.matches('input[type="text"], input[type="number"], select, textarea')) {
+            return;
+        }
+        if (e.target.closest('.plclab-timing-svg')) {
+            if (this.timingKey(e)) {
+                e.preventDefault();
+            }
             return;
         }
         const push = e.target.closest('[data-action="push"]');
@@ -731,6 +902,13 @@ export class Workspace {
      * @returns {(string|null)} tag name, or null after saying why not
      */
     tagFor(kind) {
+        if ((this.program.blocks || []).some((block) => block.name === this.tagName)) {
+            if (isCoil(kind)) {
+                this.say(t('coilblock'));
+                return null;
+            }
+            return this.tagName;
+        }
         const tag = this.program.tags.find((candidate) => candidate.name === this.tagName);
         if (!tag) {
             this.say(t('notag'));
@@ -758,7 +936,7 @@ export class Workspace {
             this.say(t('notallowed'));
             return;
         }
-        const tag = this.tagFor(kind);
+        let tag = isBlockKind(kind) ? '' : this.tagFor(kind);
         if (tag === null) {
             return;
         }
@@ -778,6 +956,16 @@ export class Workspace {
         }
         if (this.locked(rung)) {
             return;
+        }
+        if (isBlockKind(kind)) {
+            const chosen = Edit.blockFor(program, kind, this.tagName);
+            if (chosen === null) {
+                this.say(t('noblocks'));
+                return;
+            }
+            program = chosen.program;
+            tag = chosen.name;
+            this.tagName = tag;
         }
         const leaf = Edit.makeLeaf(kind, tag);
         const result = branch ? Edit.insertBranch(program, rung, path, leaf) : Edit.insertAfter(program, rung, path, leaf);
@@ -856,7 +1044,15 @@ export class Workspace {
             return;
         }
         const kind = leaf.getAttribute('data-kind');
-        if (this.tagFor(kind) === null) {
+        if (isBlockKind(kind)) {
+            const block = (this.program.blocks || []).find((candidate) => candidate.name === name);
+            const same = name === leaf.getAttribute('data-tag');
+            if (!block || !BLOCK_OF[kind].includes(block.type) || (!same && Edit.drivesBlock(this.program, kind, name))) {
+                this.say(t('wrongblock'));
+                this.applySelection(false);
+                return;
+            }
+        } else if (this.tagFor(kind) === null) {
             this.applySelection(false);
             return;
         }
@@ -891,6 +1087,40 @@ export class Workspace {
         const next = Edit.removeTag(this.program, name);
         if (next === null) {
             this.say(t('tagused', name));
+            return;
+        }
+        await this.commit(next, this.selection);
+    }
+
+    /**
+     * A preset or the type of a function block was changed in the monitor.
+     *
+     * @param {Element} input the number input or the type menu
+     * @returns {Promise<void>}
+     */
+    async blockChanged(input) {
+        const name = input.getAttribute('data-block');
+        const change = input.getAttribute('data-action') === 'blocktype' ?
+            {type: input.value} : {[input.getAttribute('data-field')]: input.value === '' ? NaN : Number(input.value)};
+        const next = Edit.changeBlock(this.program, name, change);
+        if (next === null) {
+            this.say(t('blockinvalid'));
+            await this.renderMonitor();
+            return;
+        }
+        await this.commit(next, this.selection);
+    }
+
+    /**
+     * Delete a function block that no instruction uses.
+     *
+     * @param {string} name block name
+     * @returns {Promise<void>}
+     */
+    async removeBlockOp(name) {
+        const next = Edit.removeBlock(this.program, name);
+        if (next === null) {
+            this.say(t('blockused', name));
             return;
         }
         await this.commit(next, this.selection);

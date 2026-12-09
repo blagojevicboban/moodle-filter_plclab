@@ -70,3 +70,24 @@ test('rungText draws the power rails, contacts, branches and coils', () => {
     assert.equal(rungText({logic: {series: [{no: 'A'}, {set: 'Q'}]}}), '|--[ A ]--(S Q )--|');
     assert.equal(rungText({logic: {series: [{no: 'A'}, {reset: 'Q'}]}}), '|--[ A ]--(R Q )--|');
 });
+
+test('validate checks function blocks like the PHP twin', () => {
+    const blocks = [{name: 'T1', type: 'TON', pt: 3000}, {name: 'C1', type: 'CTU', pt: 2}];
+    const rungs = [{logic: {series: [{no: 'A'}, {ton: 'T1'}]}}, {logic: {series: [{no: 'T1'}, {coil: 'Q'}]}},
+        {logic: {series: [{p: 'A'}, {ctu: 'C1'}]}}];
+    const make = (extra = {}, list = rungs) => ({...program(list), blocks, ...extra});
+    assert.equal(validate(make()), null);
+    assert.equal(validate(make({blocks: [{name: 'T1', type: 'TON', pt: -1}]})), 'block preset T1');
+    assert.equal(validate(make({blocks: [{name: 'A', type: 'TON', pt: 1}]})), 'duplicate tag A');
+    assert.equal(validate(make({blocks: [{name: 'T1', type: 'XYZ', pt: 1}]})), 'block T1');
+    assert.equal(validate(make({blocks: [{name: 'B1', type: 'BLINK', pt: 0, pt2: 10}]})), 'block preset B1');
+    assert.equal(validate(make({blocks: [{name: 'B1', type: 'TONOFF', pt: 10}]})), 'block preset B1');
+    assert.equal(validate(make({}, [{logic: {series: [{no: 'A'}, {tof: 'T1'}]}}])), 'rung 1: wrong block T1');
+    assert.equal(validate(make({}, [{logic: {series: [{no: 'A'}, {ton: 'NOPE'}]}}])), 'rung 1: unknown block NOPE');
+    assert.equal(validate(make({}, [...rungs, {logic: {series: [{no: 'A'}, {ton: 'T1'}]}}])), 'rung 4: block used twice T1');
+    assert.equal(validate(make({}, [{logic: {series: [{no: 'A'}, {coil: 'T1'}]}}])), 'rung 1: unknown tag T1');
+    assert.equal(validate(make({}, [{logic: {series: [{no: 'A'}, {ctd: 'C1'}]}}])), 'rung 1: wrong block C1');
+    assert.equal(validate(make({blocks: [{name: 'C1', type: 'CTUD', pt: 2}]}, [{logic: {series: [{no: 'A'}, {ctd: 'C1'}]}}])), null);
+    assert.equal(validate(make({}, [{logic: {series: [{no: 'A'}, {ctu: 'C1'}, {ctu: 'C1'}]}}])), 'rung 1: block used twice C1');
+    assert.equal(rungText(rungs[0]), '|--[ A ]--[TON T1]--|');
+});

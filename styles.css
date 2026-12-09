@@ -170,6 +170,11 @@
     fill: #495057;
 }
 
+.plclab-live {
+    font-family: monospace;
+    font-size: 10px;
+}
+
 .plclab-hit {
     fill: transparent;
     stroke: transparent;
@@ -240,4 +245,80 @@
     display: inline-block;
     width: auto;
     max-width: 100%;
+}
+
+.plclab-timing {
+    margin: 0.5rem 0;
+}
+
+.plclab-timing summary {
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.plclab-timing-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+}
+
+.plclab-timing-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.plclab-timing-svg {
+    display: block;
+    max-width: none;
+    cursor: crosshair;
+    font-family: system-ui, sans-serif;
+}
+
+.plclab-trace {
+    fill: none;
+    stroke: #198754;
+    stroke-width: 2;
+}
+
+.plclab-trace-block {
+    stroke: #0d6efd;
+}
+
+.plclab-grid {
+    stroke: #dee2e6;
+    stroke-width: 1;
+}
+
+.plclab-cursor {
+    stroke: #dc3545;
+    stroke-width: 1.5;
+}
+
+.plclab-axis,
+.plclab-signal {
+    font-size: 11px;
+    fill: #495057;
+}
+
+.plclab-blocks .plclab-preset-input {
+    display: inline-block;
+    width: 6.5rem;
+    margin-right: 0.25rem;
+}
+
+.plclab-speed-label {
+    margin: 0 0.25rem 0 0.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+    .plclab-axis,
+    .plclab-signal {
+        fill: currentcolor;
+    }
+
+    .plclab-grid {
+        stroke: #495057;
+    }
 }
