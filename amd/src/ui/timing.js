@@ -149,15 +149,16 @@ export function drawTiming(host, trace, options) {
     const end = Math.max(last + trace.scanMs, options.windowMs);
     const start = end - options.windowMs;
     const cursor = options.cursor === null ? last : Math.min(Math.max(options.cursor, trace.span().first), last);
+    const rows = options.visibleTags ? trace.rows.filter((r) => options.visibleTags.has(r.name)) : trace.rows;
     const width = LABEL_W + PLOT_W + RIGHT;
-    const height = TOP + trace.rows.length * ROW_H + PAD;
+    const height = TOP + Math.max(rows.length, 1) * ROW_H + PAD;
     const svg = el('svg', {
         viewBox: `0 0 ${width} ${height}`, width, height, 'class': 'plclab-timing-svg', role: 'group', tabindex: 0,
         'aria-label': t('timingaria'),
     });
     const x = (time) => LABEL_W + ((time - start) / options.windowMs) * PLOT_W;
     drawAxis(svg, start, end, options.windowMs, x, height);
-    trace.rows.forEach((row, i) => drawRow(svg, trace, row, i, {start, end, x}));
+    rows.forEach((row, i) => drawRow(svg, trace, row, i, {start, end, x}));
     svg.appendChild(el('line', {x1: x(cursor), y1: TOP - 4, x2: x(cursor), y2: height - PAD, 'class': 'plclab-cursor'}));
     host.appendChild(svg);
     return {cursor, start, end};

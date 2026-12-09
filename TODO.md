@@ -3,10 +3,10 @@
 Plan: `docs/moodle-plclab/PLAN-00-plclab.md` in the codelabedu workspace. A finished item is deleted here and written to
 CHANGELOG. Code, README and CHANGELOG are English; every new string goes to `en`, `sr_lt` and `sr_cr`.
 
-## Next: phase G (0.8.0)
+## Next: phase H (1.0.0)
 
-- Pedagogy and troubleshooting: sandbox tag force, trace of selected tags, step-by-step scan inspection, "find the bug"
-  exercises (locked programs with 1-2 faults), and classroom live broadcast (`classlive.js`), see the plan.
+- Polish and release 1.0.0: README/description.html updates, MATURITY_STABLE, ZIPs in dist/, demo courses, a11y
+  verification, full CI green on Moodle 4.5 - 5.3.
 
 ## Open from phase C
 

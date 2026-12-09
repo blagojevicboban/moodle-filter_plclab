@@ -434,26 +434,52 @@ function inputValue(addr, value) {
 }
 
 /**
+ * Apply forced output/marker tag overrides (sandbox debugging only; never used in server grading).
+ *
+ * @param {object} compiled result of compile()
+ * @param {object} state run state (changed in place)
+ * @param {(Object<string, number>|null)} forced map of tag name -> forced integer value
+ */
+function applyForced(compiled, state, forced) {
+    if (!forced) {
+        return;
+    }
+    for (const name of Object.keys(forced)) {
+        const i = compiled.index[name];
+        if (i !== undefined && compiled.tags[i].addr.charAt(0) !== 'I') {
+            if (isWordAddr(compiled.tags[i].addr)) {
+                state.values[i] = wrap16(Math.trunc(Number(forced[name])) || 0);
+            } else {
+                state.values[i] = forced[name] ? 1 : 0;
+            }
+        }
+    }
+}
+
+/**
  * Run one scan. The inputs are written into the input image first; the first scan primes the edge memory so it
  * makes no edge.
  *
  * @param {object} compiled result of compile()
  * @param {object} state run state (changed in place)
  * @param {Object<string, number>} inputs values of the input tags by name; tags not named keep their value
+ * @param {(Object<string, number>|null)} [forced=null] optional sandbox force overrides for Q/M tags
  */
-export function scan(compiled, state, inputs) {
+export function scan(compiled, state, inputs, forced = null) {
     for (const name of Object.keys(inputs)) {
         const i = compiled.index[name];
         if (i !== undefined && compiled.tags[i].addr.charAt(0) === 'I') {
             state.values[i] = inputValue(compiled.tags[i].addr, inputs[name]);
         }
     }
+    applyForced(compiled, state, forced);
     if (state.scans === 0) {
         primeEdges(compiled, state);
     }
     compiled.rungs.forEach((rung, r) => {
         state.rungPower[r] = evaluate(rung, 1, state);
     });
+    applyForced(compiled, state, forced);
     state.scans++;
     state.time += compiled.scanMs;
 }

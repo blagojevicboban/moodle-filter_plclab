@@ -618,6 +618,56 @@ export const PRESETS = [
             ],
         },
     },
+    {
+        id: 'p35_bug_missing_reset',
+        group: 'debug',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            constraints: {locked: [0]},
+            tags: [bool('FAULT', 'I0.0'), bool('ACK', 'I0.1'), bool('ALARM', 'Q0.0')],
+            rungs: [
+                {logic: {series: [{no: 'FAULT'}, {set: 'ALARM'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p36_bug_no_instead_nc',
+        group: 'debug',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('START', 'I0.0'), bool('STOP', 'I0.1'), bool('MOTOR', 'Q0.0')],
+            rungs: [
+                {logic: {series: [{parallel: [{no: 'START'}, {no: 'MOTOR'}]}, {no: 'STOP'}, {coil: 'MOTOR'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p37_bug_double_coil',
+        group: 'debug',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('MANUAL', 'I0.0'), bool('AUTO', 'I0.1'), bool('MOTOR', 'Q0.0')],
+            rungs: [
+                {logic: {series: [{no: 'MANUAL'}, {coil: 'MOTOR'}]}},
+                {logic: {series: [{no: 'AUTO'}, {coil: 'MOTOR'}]}},
+            ],
+        },
+    },
+    {
+        id: 'p38_bug_unreachable',
+        group: 'debug',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            tags: [bool('START', 'I0.0'), bool('LAMP', 'Q0.0')],
+            rungs: [
+                {logic: {series: [{no: 'START'}, {nc: 'START'}, {coil: 'LAMP'}]}},
+            ],
+        },
+    },
 ];
 
 /**

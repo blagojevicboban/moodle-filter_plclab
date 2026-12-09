@@ -817,3 +817,28 @@
 .plclab-hmi-label-in {
     width: 9rem;
 }
+
+.plclab-force-ctl,
+.plclab-trace-ctl {
+    margin: 0 0.4rem 0 0;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.plclab-force-btn {
+    min-width: 2rem;
+    font-family: monospace;
+    font-weight: bold;
+}
+
+.plclab-force-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.25rem 0 0.5rem;
+}
+
+.plclab-force-badge {
+    background: #ffd43b;
+    color: #212529;
+}

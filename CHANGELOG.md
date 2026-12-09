@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 - 2026-12-09 (alpha)
+- Sandbox tag forcing in the monitor (never available in quiz attempts): force Q/M bit or word tags to fixed values
+  during debugging with a visible Force active badge and Clear forces button.
+- Selective tag tracing: per-tag Trace checkboxes filter which channels appear in the timing diagram.
+- Static ladder diagnostics (`engine/diagnostics.js`): detects double coils, SET without RESET, RESET without SET, and
+  unreachable rungs (NO and NC of the same tag in series), plus `compareRuns()` for reference-behavior comparison.
+- Four "Find the bug" troubleshooting exercises (`p35_bug_missing_reset` through `p38_bug_unreachable`) under the new
+  "Find the bug" preset group.
+- Classroom live broadcast module (`classlive.js`) with LogicLab-compatible helpers (`workKey`, `nextDelay`, `timeText`)
+  and `createLiveSession()` for live teacher broadcast and student follow/copy.
+- Unit tests (`tests/unit/pedagogy.test.mjs`) and browser test `devtools/cdp-plclab-g.mjs`.
+
 ## 0.7.0 - 2026-12-09 (alpha)
 - HMI operator panel model and validator (`engine/panel.js`): supports momentary/toggle buttons, pilot lamps (green, red,
   yellow, blue), numeric displays, analogue gauges and bargraph meters bound to PLC tags and block values. Rules added

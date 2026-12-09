@@ -24,8 +24,9 @@
 import Templates from 'core/templates';
 import Notification from 'core/notification';
 import {
-    validate, doubleCoils, LEAVES, BLOCK_TYPES, BLOCK_OF, WORD_SLOTS, isWordKind, isWordAddr, ANALOG_MAX,
+    validate, LEAVES, BLOCK_TYPES, BLOCK_OF, WORD_SLOTS, isWordKind, isWordAddr, ANALOG_MAX,
 } from '../engine/program';
+import {diagnose} from '../engine/diagnostics';
 import {compile, createState, scan, snapshot} from '../engine/scan';
 import {createProcess} from '../engine/process/models';
 import {readOutputs} from '../engine/process/closedloop';
@@ -100,6 +101,7 @@ export class Workspace {
         this.options = options;
         this.editable = options.readOnly !== true;
         this.simulate = options.monitor !== false;
+        this.allowForce = options.allowForce !== false && this.editable;
         this.program = null;
         this.compiled = null;
         this.state = null;
@@ -111,6 +113,8 @@ export class Workspace {
         this.switches = {};
         this.pushes = {};
         this.analog = {};
+        this.forced = {};
+        this.traced = null;
         this.token = 0;
         this.speed = 1;
         this.carry = 0;
@@ -201,6 +205,8 @@ export class Workspace {
         this.switches = {};
         this.pushes = {};
         this.analog = {};
+        this.forced = {};
+        this.traced = null;
         this.selectedPin = null;
         this.wiringChecked = false;
         await this.show();
@@ -226,6 +232,12 @@ export class Workspace {
         this.state = createState(this.compiled);
         this.process = this.program.process ? createProcess(this.program.process) : null;
         this.trace = new Trace(this.compiled);
+        if (this.traced === null) {
+            this.traced = new Set([
+                ...this.program.tags.filter((tg) => tg.type === 'BOOL').map((tg) => tg.name),
+                ...(this.program.blocks || []).map((b) => b.name),
+            ]);
+        }
         this.cursor = null;
         this.renderSceneBox();
         this.renderPanelBox();
@@ -388,10 +400,16 @@ export class Workspace {
     showWarnings() {
         const box = this.region('warnings');
         box.replaceChildren();
-        doubleCoils(this.program).forEach((name) => {
+        diagnose(this.program).forEach((f) => {
             const warning = document.createElement('p');
             warning.className = 'alert alert-warning plclab-warning';
-            warning.textContent = t('doublecoil', name);
+            if (f.code === 'double_coil') {
+                warning.textContent = t('doublecoil', f.tag);
+            } else if (f.code === 'unreachable_rung') {
+                warning.textContent = t('diag_unreachable_rung', {rung: f.rung, tag: f.tag});
+            } else {
+                warning.textContent = t('diag_' + f.code, f.tag);
+            }
             box.appendChild(warning);
         });
     }
@@ -411,21 +429,36 @@ export class Workspace {
         const html = await Templates.renderForPromise('filter_plclab/monitor', {
             editable: this.editable,
             uniq: this.uniq,
-            tags: this.program.tags.map((tag) => ({
-                name: tag.name,
-                addr: tag.addr,
-                type: tag.type,
-                isInput: tag.addr.charAt(0) === 'I' && !isWordAddr(tag.addr),
-                isAnalogIn: tag.addr.charAt(0) === 'I' && isWordAddr(tag.addr),
-                analog: this.analog[tag.name] || 0,
-                analogMax: ANALOG_MAX,
-                analogLabel: t('analogof', tag.name),
-                on: Boolean(this.switches[tag.name]),
-                deletable: this.editable && !used.has(tag.name),
-                switchLabel: t('switchof', tag.name),
-                pushLabel: t('pushof', tag.name),
-                deleteLabel: t('deletetagof', tag.name),
-            })),
+            hasForces: this.allowForce && Object.keys(this.forced).length > 0,
+            tags: this.program.tags.map((tag) => {
+                const isWord = isWordAddr(tag.addr);
+                const isIn = tag.addr.charAt(0) === 'I';
+                const isForced = Object.prototype.hasOwnProperty.call(this.forced, tag.name);
+                return {
+                    name: tag.name,
+                    addr: tag.addr,
+                    type: tag.type,
+                    isWord,
+                    isInput: isIn && !isWord,
+                    isAnalogIn: isIn && isWord,
+                    canForce: this.allowForce && !isIn,
+                    forced: isForced,
+                    forceVal: isForced ? this.forced[tag.name] : 0,
+                    forceLabel: t('forceof', tag.name),
+                    forceValLabel: t('forcevalof', tag.name),
+                    traceable: !isWord,
+                    traced: !this.traced || this.traced.has(tag.name),
+                    traceLabel: t('traceof', tag.name),
+                    analog: this.analog[tag.name] || 0,
+                    analogMax: ANALOG_MAX,
+                    analogLabel: t('analogof', tag.name),
+                    on: Boolean(this.switches[tag.name]),
+                    deletable: this.editable && !used.has(tag.name),
+                    switchLabel: t('switchof', tag.name),
+                    pushLabel: t('pushof', tag.name),
+                    deleteLabel: t('deletetagof', tag.name),
+                };
+            }),
             areas: AREAS.map((value) => ({value, label: t('area_' + value)})),
             hasBlocks: (this.program.blocks || []).length > 0,
             blocks: (this.program.blocks || []).map((block) => ({
@@ -473,9 +506,10 @@ export class Workspace {
             return;
         }
         const ext = this.effectiveInputs();
+        const forced = this.allowForce && Object.keys(this.forced).length > 0 ? this.forced : null;
         for (let i = 0; i < count; i++) {
             const inputs = this.process ? {...ext, ...this.process.sensors()} : ext;
-            scan(this.compiled, this.state, inputs);
+            scan(this.compiled, this.state, inputs, forced);
             if (this.process) {
                 this.process.step({...ext, ...readOutputs(this.compiled, this.state)}, this.compiled.scanMs);
             }
@@ -542,7 +576,7 @@ export class Workspace {
         if (!box || !section || !section.open) {
             return;
         }
-        const drawn = drawTiming(box, this.trace, {windowMs: this.windowMs, cursor: this.cursor});
+        const drawn = drawTiming(box, this.trace, {windowMs: this.windowMs, cursor: this.cursor, visibleTags: this.traced});
         this.region('timingreadout').textContent = readout(this.trace, drawn.cursor);
         this.region('timingfollow').hidden = this.cursor === null;
     }
@@ -649,6 +683,12 @@ export class Workspace {
             this.process.reset();
         }
         this.trace = new Trace(this.compiled);
+        if (this.traced === null) {
+            this.traced = new Set([
+                ...this.program.tags.filter((tg) => tg.type === 'BOOL').map((tg) => tg.name),
+                ...(this.program.blocks || []).map((b) => b.name),
+            ]);
+        }
         this.cursor = null;
         this.carry = 0;
         this.refresh();
@@ -823,6 +863,8 @@ export class Workspace {
             },
             paneladd: () => this.panelAddOp(),
             paneldel: () => this.panelDeleteOp(target.getAttribute('data-hmi-id')),
+            clearforce: () => this.clearForceOp(),
+            forceval: () => target.tagName === 'BUTTON' ? this.flipForceBool(target.getAttribute('data-tag')) : null,
         };
         if (handlers[action]) {
             Promise.resolve(handlers[action]()).catch(Notification.exception);
@@ -976,6 +1018,71 @@ export class Workspace {
     }
 
     /**
+     * Enable or disable forcing a tag in sandbox mode.
+     *
+     * @param {string} tag tag name
+     * @param {boolean} on whether forced
+     * @returns {Promise<void>}
+     */
+    async toggleForceOp(tag, on) {
+        if (!this.allowForce || !tag) {
+            return;
+        }
+        if (on) {
+            const def = this.program.tags.find((tg) => tg.name === tag);
+            this.forced[tag] = def && def.type === 'BOOL' ? 1 : 0;
+        } else {
+            delete this.forced[tag];
+        }
+        await this.renderMonitor();
+        this.refresh();
+    }
+
+    /**
+     * Toggle a forced BOOL tag value between 0 and 1.
+     *
+     * @param {string} tag tag name
+     * @returns {Promise<void>}
+     */
+    async flipForceBool(tag) {
+        if (!this.allowForce || !Object.prototype.hasOwnProperty.call(this.forced, tag)) {
+            return;
+        }
+        this.forced[tag] = this.forced[tag] ? 0 : 1;
+        await this.renderMonitor();
+        this.refresh();
+    }
+
+    /**
+     * Remove all active tag forces.
+     *
+     * @returns {Promise<void>}
+     */
+    async clearForceOp() {
+        this.forced = {};
+        await this.renderMonitor();
+        this.refresh();
+    }
+
+    /**
+     * Show or hide a tag in the timing diagram trace.
+     *
+     * @param {string} tag tag name
+     * @param {boolean} on whether visible
+     */
+    toggleTrace(tag, on) {
+        if (!this.traced) {
+            return;
+        }
+        if (on) {
+            this.traced.add(tag);
+        } else {
+            this.traced.delete(tag);
+        }
+        this.refreshTiming();
+    }
+
+    /**
      * Change handler: exercise menu, tag menu, insert mode and the input switches.
      *
      * @param {Event} e change
@@ -983,38 +1090,57 @@ export class Workspace {
     onChange(e) {
         const target = e.target;
         const action = target.getAttribute('data-action');
-        if (action === 'preset') {
-            this.load(findPreset(target.value).program).catch(Notification.exception);
-        } else if (action === 'mode') {
-            this.insertMode = target.value;
-        } else if (action === 'switch') {
-            this.switches[target.getAttribute('data-tag')] = target.checked;
-            if (this.process && this.region('scene')) {
-                updateScene(this.region('scene'), this.process, this.switches);
-            }
-            if (this.program && this.program.panel && this.region('panel')) {
-                updatePanel(this.region('panel'), this.program.panel, snapshot(this.compiled, this.state), this.switches);
-            }
-        } else if (action === 'paneladdkind') {
-            const sel = this.region('paneltag');
-            if (sel && this.program) {
-                fillTagOptions(sel, compatibleTags(this.program, target.value), '');
-            }
-        } else if (action === 'panelrebind') {
-            this.panelRebindOp(target.getAttribute('data-hmi-id'), target.value).catch(Notification.exception);
-        } else if (action === 'speed') {
-            this.speed = Number(target.value);
-        } else if (action === 'window') {
-            this.windowMs = Number(target.value) * 1000;
-            this.refreshTiming();
-        } else if (action === 'operand') {
-            this.operandChanged(target).catch(Notification.exception);
-        } else if (action === 'analog') {
-            this.setAnalog(target);
-        } else if (action === 'blockpreset' || action === 'blocktype') {
-            this.blockChanged(target).catch(Notification.exception);
+        const handlers = {
+            preset: () => this.load(findPreset(target.value).program),
+            mode: () => {
+                this.insertMode = target.value;
+            },
+            'switch': () => this.switchChanged(target),
+            paneladdkind: () => {
+                const sel = this.region('paneltag');
+                if (sel && this.program) {
+                    fillTagOptions(sel, compatibleTags(this.program, target.value), '');
+                }
+            },
+            panelrebind: () => this.panelRebindOp(target.getAttribute('data-hmi-id'), target.value),
+            force: () => this.toggleForceOp(target.getAttribute('data-tag'), target.checked),
+            forceval: () => {
+                if (target.tagName === 'INPUT') {
+                    this.forced[target.getAttribute('data-tag')] = Math.trunc(Number(target.value)) || 0;
+                }
+            },
+            trace: () => this.toggleTrace(target.getAttribute('data-tag'), target.checked),
+            speed: () => {
+                this.speed = Number(target.value);
+            },
+            window: () => {
+                this.windowMs = Number(target.value) * 1000;
+                this.refreshTiming();
+            },
+            operand: () => this.operandChanged(target),
+            analog: () => this.setAnalog(target),
+            blockpreset: () => this.blockChanged(target),
+            blocktype: () => this.blockChanged(target),
+        };
+        if (handlers[action]) {
+            Promise.resolve(handlers[action]()).catch(Notification.exception);
         } else if (target.getAttribute('data-region') === 'tagselect') {
             this.tagChosen(target.value).catch(Notification.exception);
+        }
+    }
+
+    /**
+     * Handle a monitor switch toggle and keep scene/panel toggles synchronized.
+     *
+     * @param {HTMLInputElement} target switch checkbox
+     */
+    switchChanged(target) {
+        this.switches[target.getAttribute('data-tag')] = target.checked;
+        if (this.process && this.region('scene')) {
+            updateScene(this.region('scene'), this.process, this.switches);
+        }
+        if (this.program && this.program.panel && this.region('panel')) {
+            updatePanel(this.region('panel'), this.program.panel, snapshot(this.compiled, this.state), this.switches);
         }
     }
 

@@ -25,10 +25,10 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'filter_plclab';
-$plugin->version   = 2026121004;
+$plugin->version   = 2026121005;
 $plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->supported = [405, 503];
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.7.0';
+$plugin->release   = '0.8.0';
 $plugin->source    = 'https://github.com/blagojevicboban/moodle-filter_plclab';
 $plugin->tracker   = 'https://github.com/blagojevicboban/moodle-filter_plclab/issues';

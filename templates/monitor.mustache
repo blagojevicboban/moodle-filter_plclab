@@ -80,6 +80,28 @@
                 <input type="number" class="form-control form-control-sm plclab-analog-number" min="0" max="{{analogMax}}" step="1"
                     value="{{analog}}" data-action="analog" data-tag="{{name}}" aria-label="{{analogLabel}}">
                 {{/isAnalogIn}}
+                {{#canForce}}
+                <label class="plclab-force-ctl">
+                    <input type="checkbox" data-action="force" data-tag="{{name}}" aria-label="{{forceLabel}}" {{#forced}}checked{{/forced}}>
+                    {{#str}} force, filter_plclab {{/str}}
+                </label>
+                {{#forced}}
+                {{#isWord}}
+                <input type="number" class="form-control form-control-sm plclab-analog-number" step="1" value="{{forceVal}}"
+                    data-action="forceval" data-tag="{{name}}" aria-label="{{forceValLabel}}">
+                {{/isWord}}
+                {{^isWord}}
+                <button type="button" class="btn btn-sm btn-warning plclab-force-btn" data-action="forceval" data-tag="{{name}}"
+                    aria-label="{{forceValLabel}}">{{forceVal}}</button>
+                {{/isWord}}
+                {{/forced}}
+                {{/canForce}}
+                {{#traceable}}
+                <label class="plclab-trace-ctl">
+                    <input type="checkbox" data-action="trace" data-tag="{{name}}" aria-label="{{traceLabel}}" {{#traced}}checked{{/traced}}>
+                    {{#str}} trace, filter_plclab {{/str}}
+                </label>
+                {{/traceable}}
                 {{#deletable}}
                 <button type="button" class="btn btn-sm btn-outline-danger" data-action="deltag" data-tag="{{name}}"
                     aria-label="{{deleteLabel}}" title="{{deleteLabel}}">&times;</button>
@@ -89,6 +111,12 @@
         {{/tags}}
     </tbody>
 </table>
+{{#hasForces}}
+<div class="plclab-force-bar">
+    <span class="badge badge-warning plclab-force-badge">{{#str}} forceactive, filter_plclab {{/str}}</span>
+    <button type="button" class="btn btn-sm btn-outline-warning" data-action="clearforce">{{#str}} clearforce, filter_plclab {{/str}}</button>
+</div>
+{{/hasForces}}
 {{#editable}}
 <div class="plclab-addtag">
     <label class="plclab-addtag-label" for="plclab-newtag-{{uniq}}">{{#str}} newtag, filter_plclab {{/str}}</label>
