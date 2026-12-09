@@ -1,6 +1,6 @@
 <div>
   <p><strong>PLCLab Viewer: a PLC Simulator for Moodle</strong></p>
-  <p><em>Ladder programs for programmable logic controllers, shown inside pages, books, lessons and quizzes. Alpha: bit logic, timers, counters, arithmetic and analogue signals with a ladder editor, a scan simulation and a timing diagram.</em></p>
+  <p><em>IEC 61131-3 Ladder (LD) simulator for Moodle with 7 animated industrial process scenes, interactive hardware wiring, an HMI operator panel, timing diagrams and 38 built-in exercises. Runs 100% in the browser.</em></p>
   <div>
     <a href="https://github.com/blagojevicboban/moodle-filter_plclab/actions" target="_blank" rel="noreferrer noopener"><img src="https://github.com/blagojevicboban/moodle-filter_plclab/actions/workflows/ci.yml/badge.svg" alt="Moodle Plugin CI"></a>
     <a href="https://moodle.org" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/Moodle-4.5%20to%205.3-orange.svg" alt="Moodle 4.5 to 5.3"></a>
@@ -8,18 +8,20 @@
   </div>
 
   <hr>
-  <p><strong>What's new in 0.4.0</strong></p>
+  <p><strong>What's new in 1.0.0</strong></p>
   <ul>
-    <li><strong>Word values:</strong> 16 bit INT tags with comparisons, ADD, SUB, MUL, DIV, MOD, MOV and SCALE; the operands of a selected instruction are edited in a row of fields.</li>
-    <li><strong>Analogue input:</strong> a slider and a number field set a value from 0 to 4095 while the program runs.</li>
-    <li><strong>Exercises:</strong> five new ones, from a level threshold to a temperature alarm with acknowledge.</li>
+    <li><strong>Stable 1.0.0 release:</strong> complete PLC curriculum coverage with 38 ready-to-use exercises across bit logic, timers, counters, word arithmetic, process scenes, hardware wiring, HMI panels and troubleshooting.</li>
+    <li><strong>Process scenes:</strong> seven fixed-point animated SVG processes (tank, car park, traffic light, box packing, garage door, chamber heater, two-stage conveyor).</li>
+    <li><strong>Hardware wiring and HMI panel:</strong> interactive terminal wiring checker (24 VDC, 230 VAC, PNP/NPN, relay/transistor, 0-10 V and 4-20 mA) and live HMI widgets (buttons, lamps, numeric displays, gauges, bars).</li>
+    <li><strong>Troubleshooting tools:</strong> sandbox tag forcing, selective timing-diagram tracing, static ladder diagnostics (double coil, missing reset, unreachable rung) and classroom live broadcast.</li>
   </ul>
 
   <hr>
   <p><strong>Core features</strong></p>
   <ul>
-    <li><strong>Embed:</strong> a div with the data-plclab attribute becomes a PLCLab workspace in any text the filter is enabled for.</li>
-    <li><strong>No server needed:</strong> everything runs in the browser.</li>
+    <li><strong>Deterministic scan cycle:</strong> bit logic, edge contacts, timers (TON, TOF, TP, TONOFF, BLINK), counters (CTU, CTD, CTUD), 16-bit comparisons, arithmetic, MOV, SCALE and 12-bit analogue inputs.</li>
+    <li><strong>Keyboard and touch accessible:</strong> SVG ladder editor with power-flow colouring, undo/redo, constraints and locked rungs.</li>
+    <li><strong>No server needed:</strong> everything runs in the browser; identical PHP engine in qtype_plclab for server-side grading.</li>
     <li><strong>Languages:</strong> English, Serbian Latin and Serbian Cyrillic.</li>
   </ul>
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0 - 2026-12-09 (stable)
+- First stable release of the PLCLab simulator (`MATURITY_STABLE`).
+- Complete IEC 61131-3 Ladder (LD) engine on a deterministic fixed-point scan cycle: bit logic, rising/falling edges,
+  timers (TON, TOF, TP, TONOFF, BLINK), counters (CTU, CTD, CTUD, CRES), 16-bit integer comparisons, arithmetic
+  (ADD, SUB, MUL, DIV, MOD), MOV, SCALE and 12-bit analogue inputs (0 to 4095).
+- Seven fixed-point process models with animated SVG scenes and interactive controls (tank, car park, traffic light,
+  box packing, garage door, chamber heater, two-stage conveyor).
+- Interactive SVG hardware wiring board with diagnostic checker (24 VDC / 230 VAC, NO/NC buttons, PNP/NPN sensors,
+  relay/transistor outputs, 0-10 V and 4-20 mA analogue loops).
+- Live HMI operator panel and inline editor (buttons, pilot lamps, numeric displays, analogue gauges, bar meters)
+  synchronized with process scenes.
+- Sandbox tag forcing, selective timing-diagram tracing, static ladder diagnostics, four find-the-bug troubleshooting
+  exercises, and classroom live broadcast (`classlive.js`).
+- 38 built-in exercises covering the full mechatronics PLC curriculum; 181 automated JavaScript unit and golden tests
+  matched bit-for-bit by PHPUnit in `qtype_plclab`; English, Serbian Latin and Serbian Cyrillic translations.
+
 ## 0.8.0 - 2026-12-09 (alpha)
 - Sandbox tag forcing in the monitor (never available in quiz attempts): force Q/M bit or word tags to fixed values
   during debugging with a visible Force active badge and Clear forces button.

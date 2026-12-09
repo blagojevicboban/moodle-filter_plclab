@@ -1,18 +1,31 @@
 # moodle-filter_plclab
 
-PLCLab is a programmable logic controller (PLC) simulator for Moodle: ladder programs run by a deterministic scan
-cycle, process scenes and auto-graded questions. This is the filter, the core of the PLCLab family
-(`filter_plclab`, `tiny_plclab`, `qtype_plclab`).
+PLCLab is a programmable logic controller (PLC) simulator for Moodle: IEC 61131-3 Ladder (LD) programs run by a
+deterministic fixed-point scan cycle, animated process scenes, hardware wiring exercises, an HMI operator panel and
+auto-graded questions. This is the filter, the core of the PLCLab family (`filter_plclab`, `tiny_plclab`, `qtype_plclab`).
 
-Status: phase C (0.4.0, alpha). Bit logic (contacts, coils, set and reset, edge contacts), timers (TON, TOF, TP,
-TONOFF, BLINK), counters (CTU, CTD, CTUD), 16 bit word values with comparisons, arithmetic, MOV and SCALE and an
-analogue input 0 to 4095 on a deterministic scan cycle, a ladder editor with power-flow colouring, Run / Stop / Step
-with a speed menu, a tag and block monitor with analogue sliders, a timing diagram with a cursor and eighteen exercises.
-Process scenes follow the plan in `docs/moodle-plclab/PLAN-00-plclab.md` of the codelabedu workspace; the
-rules of execution are in `docs/SEMANTICS.md`.
+**Release:** `1.0.0` (stable, Moodle 4.5 to 5.3).
 
-Tests: `node --import ./tests/register.mjs --test "tests/unit/*.test.mjs"`. The golden cases are written by
-`tests/golden/make-cases.mjs` and also run by PHPUnit in `qtype_plclab`.
+## Features
+
+- **Ladder engine (`amd/src/engine/`):** deterministic scan cycle in virtual time (`scanMs`), bit logic (`NO`, `NC`, `P`,
+  `N`, coils, `SET`, `RESET`), timers (`TON`, `TOF`, `TP`, `TONOFF`, `BLINK`), counters (`CTU`, `CTD`, `CTUD`, `CRES`),
+  16-bit word comparisons, arithmetic (`ADD`, `SUB`, `MUL`, `DIV`, `MOD`), `MOV`, `SCALE` and 12-bit analogue inputs
+  (0 to 4095). Execution rules are specified in `docs/SEMANTICS.md`.
+- **Process scenes (`engine/process/`, `ui/scene.js`):** seven fixed-point integer models with animated SVG scenes and
+  interactive controls (tank, car park, traffic light, box packing, garage door, chamber heater, two-stage conveyor).
+- **Hardware wiring (`engine/wiring.js`, `ui/wiring.js`):** interactive SVG terminal wiring board checking 24 VDC /
+  230 VAC power polarity, short circuits, NO/NC buttons, PNP/NPN sensors, relay vs transistor outputs, and 0-10 V /
+  4-20 mA analogue loops.
+- **HMI operator panel (`engine/panel.js`, `ui/panel.js`):** live buttons, pilot lamps, numeric readouts, SVG analogue
+  gauges and bar meters with an inline tag-binding editor working alongside process scenes.
+- **Pedagogy & troubleshooting (`engine/diagnostics.js`, `classlive.js`):** sandbox-only tag forcing, selective timing
+  diagram tracing, static diagnostics (double coil, forgotten reset, unreachable rung), find-the-bug exercises and
+  classroom live broadcast.
+- **38 built-in exercises** in English, Serbian Latin (`sr_lt`) and Serbian Cyrillic (`sr_cr`).
+
+Tests: `node --import ./tests/register.mjs --test "tests/unit/*.test.mjs"`. All golden cases (`tests/golden/*.json`)
+also run through the PHP engine in `qtype_plclab` via PHPUnit.
 
 ## Embedding
 
@@ -21,10 +34,10 @@ Tests: `node --import ./tests/register.mjs --test "tests/unit/*.test.mjs"`. The 
 ```
 
 Attributes: `data-preset` (exercise id), `data-program` (plclab-v1 JSON), `data-mode` (`sandbox` or `readonly`),
-`data-presets="0"` (hide the exercise menu).
+`data-analyzer="0"` (hide simulation/monitor), `data-presets="0"` (hide the exercise menu).
 
 ## Requirements
 
-Moodle 4.5 to 5.3. No server component and no personal data are stored.
+Moodle 4.5 to 5.3. Runs 100% in the browser; no external server and no personal data are stored.
 
 License: GNU GPL v3 or later.

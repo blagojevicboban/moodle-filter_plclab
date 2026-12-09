@@ -3,10 +3,10 @@
 Plan: `docs/moodle-plclab/PLAN-00-plclab.md` in the codelabedu workspace. A finished item is deleted here and written to
 CHANGELOG. Code, README and CHANGELOG are English; every new string goes to `en`, `sr_lt` and `sr_cr`.
 
-## Next: phase H (1.0.0)
+## Post-1.0.0 ideas
 
-- Polish and release 1.0.0: README/description.html updates, MATURITY_STABLE, ZIPs in dist/, demo courses, a11y
-  verification, full CI green on Moodle 4.5 - 5.3.
+- Optional IL/ST, FBD and SFC (GRAFCET) views if requested by teachers.
+- Standalone ControlLab plugin reusing `engine/process/` models with continuous-time PID control.
 
 ## Open from phase C
 
