@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 - 2026-12-09 (alpha)
+- Hardware wiring model and rule checker (`engine/wiring.js`): checks 24 VDC / 230 VAC power polarity, short circuits,
+  AC/DC mixing, NO/NC pushbuttons, 3-wire PNP and NPN sensor compatibility, relay vs transistor outputs, DC/AC loads,
+  and 0-10 V / 4-20 mA analogue sensor loops with localized diagnostic messages. Rules added to `docs/SEMANTICS.md`.
+- Interactive SVG wiring board (`ui/wiring.js`) integrated into the workspace with click/keyboard terminal selection,
+  color-coded orthogonal wires, click-to-remove, clear, undo/redo, and live Check Wiring diagnostics.
+- Four hardware wiring exercises (`p28_wiring_power_di` through `p31_wiring_analog`) under the new "Hardware wiring"
+  preset group (curriculum exercises 1 to 4).
+- 16 golden wiring cases in `tests/golden/wiring-cases.json` verified identically in JavaScript and PHP, plus browser
+  test `devtools/cdp-plclab-e.mjs`.
+
 ## 0.5.0 - 2026-12-09 (alpha)
 - Seven fixed-point integer process models in `engine/process/models.js` behind a stable `step(inputs, dtMs) -> state`
   interface (reusable by ControlLab): tank, car park, traffic light, box packing, garage door, chamber heater, and

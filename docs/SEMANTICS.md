@@ -1,4 +1,4 @@
-# PLCLab semantics (phases A, B, C and D)
+# PLCLab semantics (phases A, B, C, D and E)
 
 This file is the single source of truth for how a plclab-v1 program runs. The JavaScript engine
 (`amd/src/engine/scan.js`) and the PHP engine of `qtype_plclab` (`classes/local/engine.php`) both follow it, and every
@@ -212,3 +212,24 @@ All rates are in state units per second and advance by `trunc(rate * dtMs / 1000
 | `conveyor` | `pos1`, `pos2` (-1 or 0..1000), `completed`, `belt1On`, `belt2On`, `estop`, `dropped`, `estopViolation` | `S1`, `S2`, `S3` | `BELT1`, `BELT2`, `ESTOP`, `FEED` |
 
 Unknown process types or non-integer parameters are rejected by `validate()`.
+
+## Hardware wiring (phase E)
+
+A program may include an optional `"wiring"` object describing a PLC terminal block, field devices (power supplies,
+buttons, PNP/NPN sensors, DC/AC loads, 0-10 V and 4-20 mA analogue sensors) and point-to-point wires:
+
+- `wiring.plc`: `{supply: '24VDC'|'230VAC', inputType: 'PNP'|'NPN', outputType: 'RELAY'|'TRANSISTOR', analogMode?: '0-10V'|'4-20mA', terminals: [{id, role, label}]}`
+- `wiring.devices`: list of `{id, kind, label, terminals: [{id, role}]}` where `kind` is one of `psu_24vdc`,
+  `psu_230vac`, `btn_no`, `btn_nc`, `sensor_pnp`, `sensor_npn`, `load_dc`, `load_ac`, `analog_0_10v`, `analog_4_20ma`.
+- `wiring.wires`: list of `{from: 'DEV.TERM', to: 'DEV.TERM'}` (PLC terminals use prefix `PLC.`).
+
+Connectivity is computed by undirected graph components (nets). Both JavaScript (`amd/src/engine/wiring.js`) and PHP
+(`qtype_plclab/classes/local/wiring.php`) evaluate the exact same rule set in fixed order and return `{ok, issues}` with
+structured issue codes:
+
+- `short_24v`, `short_230v`, `mix_ac_dc`: short-circuit or 230 VAC mixed with 24 VDC.
+- `wrong_supply_230_on_24`, `wrong_supply_24_on_230`, `reversed_polarity`, `missing_plc_power`: PLC power checks.
+- `ac_on_24v_input`, `wrong_in_com_pnp`, `wrong_in_com_npn`, `missing_in_com`: digital input COM and voltage checks.
+- `sensor_no_power`, `sensor_reversed_polarity`, `pnp_on_npn_input`, `npn_on_pnp_input`, `wrong_button_rail`, `unconnected_device`: input device checks.
+- `ac_on_transistor_output`, `wrong_out_com_dc`, `missing_out_com`, `ac_load_on_transistor`, `ac_on_dc_load`, `dc_on_ac_load`, `unconnected_load`: output and load checks.
+- `ac_on_analog_input`, `analog_mode_mismatch`, `missing_ai_neg`, `unconnected_analog`: analogue input checks.

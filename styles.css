@@ -525,3 +525,122 @@
     font-family: sans-serif;
     fill: #c92a2a;
 }
+
+.plclab-wiring {
+    margin: 0.5rem 0;
+    padding: 0.5rem;
+    border: 1px solid #ced4da;
+    border-radius: 0.25rem;
+    background: #f8f9fa;
+}
+
+.plclab-wiring[hidden] {
+    display: none;
+}
+
+.plclab-wiring-head {
+    font-weight: bold;
+    font-size: 0.95rem;
+    margin-bottom: 0.25rem;
+    color: #212529;
+}
+
+.plclab-wiring-svg {
+    display: block;
+    width: 100%;
+    max-width: 640px;
+    height: auto;
+    margin: 0 auto;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 0.25rem;
+}
+
+.plclab-w-plc {
+    fill: #e7f5ff;
+    stroke: #1971c2;
+    stroke-width: 2;
+}
+
+.plclab-w-dev {
+    fill: #f1f3f5;
+    stroke: #495057;
+    stroke-width: 2;
+}
+
+.plclab-w-title {
+    font-size: 12px;
+    font-weight: bold;
+    font-family: sans-serif;
+    fill: #212529;
+}
+
+.plclab-w-sub {
+    font-size: 11px;
+    font-family: monospace;
+    fill: #495057;
+}
+
+.plclab-pin {
+    cursor: pointer;
+}
+
+.plclab-pin-dot {
+    fill: #fff;
+    stroke: #343a40;
+    stroke-width: 2;
+}
+
+.plclab-pin-sel .plclab-pin-dot {
+    fill: #ffd43b;
+    stroke: #e67700;
+    stroke-width: 3;
+}
+
+.plclab-pin-lbl {
+    font-size: 10px;
+    font-family: monospace;
+    fill: #212529;
+}
+
+.plclab-w-wire {
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    cursor: pointer;
+}
+
+.plclab-w-wire-pos {
+    stroke: #e03131;
+}
+
+.plclab-w-wire-neg {
+    stroke: #1971c2;
+}
+
+.plclab-w-wire-ac {
+    stroke: #5c3d2e;
+}
+
+.plclab-w-wire-sig {
+    stroke: #2f9e44;
+}
+
+.plclab-wiring-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.plclab-wiring-diag {
+    margin-top: 0.5rem;
+}
+
+.plclab-wiring-ok,
+.plclab-wiring-issues {
+    margin: 0;
+    padding: 0.5rem 1.25rem;
+}

@@ -29,9 +29,11 @@ import {
 import {compile, createState, scan} from '../engine/scan';
 import {createProcess} from '../engine/process/models';
 import {readOutputs} from '../engine/process/closedloop';
+import {MAX_WIRES} from '../engine/wiring';
 import * as Edit from '../engine/edit';
 import {renderRung, updateFlow, updateBlocks, leafElement} from './ladder';
 import {renderScene, updateScene} from './scene';
+import {renderWiring} from './wiring';
 import {Trace, drawTiming, readout, LABEL_W, PLOT_W} from './timing';
 import {History} from './history';
 import {PRESETS, findPreset} from './presets';
@@ -114,6 +116,8 @@ export class Workspace {
         this.cursor = null;
         this.trace = null;
         this.process = null;
+        this.selectedPin = null;
+        this.wiringChecked = false;
         this.ready = this.render().catch(Notification.exception);
     }
 
@@ -195,6 +199,8 @@ export class Workspace {
         this.switches = {};
         this.pushes = {};
         this.analog = {};
+        this.selectedPin = null;
+        this.wiringChecked = false;
         await this.show();
     }
 
@@ -220,6 +226,7 @@ export class Workspace {
         this.trace = new Trace(this.compiled);
         this.cursor = null;
         this.renderSceneBox();
+        this.renderWiringBox();
         this.buildLadder();
         this.fillTagSelect();
         this.showWarnings();
@@ -241,6 +248,26 @@ export class Workspace {
         }
         if (this.process && this.simulate) {
             renderScene(box, this.process, this.switches);
+        } else {
+            box.hidden = true;
+            box.replaceChildren();
+        }
+    }
+
+    /**
+     * Render or hide the hardware wiring board for the current program.
+     */
+    renderWiringBox() {
+        const box = this.region('wiring');
+        if (!box) {
+            return;
+        }
+        if (this.program && this.program.wiring) {
+            renderWiring(box, this.program.wiring, {
+                editable: this.editable,
+                selectedPin: this.selectedPin,
+                showCheck: this.wiringChecked,
+            });
         } else {
             box.hidden = true;
             box.replaceChildren();
@@ -765,6 +792,13 @@ export class Workspace {
             delblock: () => this.removeBlockOp(target.getAttribute('data-block')),
             timingfollow: () => this.moveCursor(null),
             scenetoggle: () => this.toggleSceneSwitch(target.getAttribute('data-tag')),
+            wiringpin: () => this.wiringPinOp(target.getAttribute('data-ep')),
+            wiringdel: () => this.wiringDeleteOp(Number(target.getAttribute('data-wire'))),
+            wiringclear: () => this.wiringClearOp(),
+            wiringcheck: () => {
+                this.wiringChecked = true;
+                this.renderWiringBox();
+            },
         };
         if (handlers[action]) {
             Promise.resolve(handlers[action]()).catch(Notification.exception);
@@ -785,6 +819,66 @@ export class Workspace {
         if (this.process && this.region('scene')) {
             updateScene(this.region('scene'), this.process, this.switches);
         }
+    }
+
+    /**
+     * Select a wiring terminal pin or add a wire between two selected pins.
+     *
+     * @param {string} ep endpoint id ("PLC.L+", "PSU.+", ...)
+     * @returns {Promise<void>}
+     */
+    async wiringPinOp(ep) {
+        if (!this.editable || !this.program || !this.program.wiring || !ep) {
+            return;
+        }
+        if (!this.selectedPin || this.selectedPin === ep) {
+            this.selectedPin = this.selectedPin === ep ? null : ep;
+            this.renderWiringBox();
+            return;
+        }
+        const first = this.selectedPin;
+        this.selectedPin = null;
+        const copy = JSON.parse(JSON.stringify(this.program));
+        const exists = copy.wiring.wires.some((w) =>
+            (w.from === first && w.to === ep) || (w.from === ep && w.to === first));
+        if (!exists && copy.wiring.wires.length < MAX_WIRES) {
+            copy.wiring.wires.push({from: first, to: ep});
+            await this.commit(copy, this.selection);
+        } else {
+            this.renderWiringBox();
+        }
+    }
+
+    /**
+     * Remove one wire from the wiring diagram by index.
+     *
+     * @param {number} idx wire index
+     * @returns {Promise<void>}
+     */
+    async wiringDeleteOp(idx) {
+        if (!this.editable || !this.program || !this.program.wiring) {
+            return;
+        }
+        const copy = JSON.parse(JSON.stringify(this.program));
+        if (idx >= 0 && idx < copy.wiring.wires.length) {
+            copy.wiring.wires.splice(idx, 1);
+            await this.commit(copy, this.selection);
+        }
+    }
+
+    /**
+     * Clear all wires from the wiring diagram.
+     *
+     * @returns {Promise<void>}
+     */
+    async wiringClearOp() {
+        if (!this.editable || !this.program || !this.program.wiring) {
+            return;
+        }
+        const copy = JSON.parse(JSON.stringify(this.program));
+        copy.wiring.wires = [];
+        this.selectedPin = null;
+        await this.commit(copy, this.selection);
     }
 
     /**
@@ -861,6 +955,12 @@ export class Workspace {
             if (this.timingKey(e)) {
                 e.preventDefault();
             }
+            return;
+        }
+        const pin = e.target.closest('[data-action="wiringpin"]');
+        if (pin && (e.key === ' ' || e.key === 'Enter')) {
+            e.preventDefault();
+            this.wiringPinOp(pin.getAttribute('data-ep')).catch(Notification.exception);
             return;
         }
         const push = e.target.closest('[data-action="push"]');

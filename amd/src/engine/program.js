@@ -26,6 +26,7 @@
  */
 
 import {validateProcess} from './process/models';
+import {validateWiring} from './wiring';
 
 export const SCHEMA = 'plclab-v1';
 
@@ -141,6 +142,10 @@ export function validate(program) {
     const processProblem = validateProcess(program.process);
     if (processProblem !== null) {
         return processProblem;
+    }
+    const wiringProblem = validateWiring(program.wiring);
+    if (wiringProblem !== null) {
+        return wiringProblem;
     }
     const used = new Set();
     for (let i = 0; i < program.rungs.length; i++) {

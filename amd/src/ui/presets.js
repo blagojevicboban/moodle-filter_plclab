@@ -404,6 +404,140 @@ export const PRESETS = [
             ],
         },
     },
+    {
+        id: 'p28_wiring_power_di',
+        group: 'wiring',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            wiring: {
+                plc: {
+                    supply: '24VDC', inputType: 'PNP', outputType: 'RELAY',
+                    terminals: [
+                        {id: 'L+', role: 'pwr_pos', label: 'L+'},
+                        {id: 'M', role: 'pwr_neg', label: 'M'},
+                        {id: 'COM', role: 'in_com', label: '1M'},
+                        {id: 'I0.0', role: 'di', label: 'I0.0'},
+                        {id: 'I0.1', role: 'di', label: 'I0.1'},
+                    ],
+                },
+                devices: [
+                    {id: 'PSU', kind: 'psu_24vdc', label: '24 VDC', terminals: [{id: '+'}, {id: '-'}]},
+                    {id: 'SB1', kind: 'btn_no', label: 'START (NO)', terminals: [{id: '1'}, {id: '2'}]},
+                    {id: 'SB2', kind: 'btn_nc', label: 'STOP (NC)', terminals: [{id: '1'}, {id: '2'}]},
+                ],
+                wires: [
+                    {from: 'PSU.+', to: 'PLC.L+'},
+                    {from: 'PSU.-', to: 'PLC.M'},
+                    {from: 'PSU.-', to: 'PLC.COM'},
+                    {from: 'PSU.+', to: 'SB1.1'},
+                    {from: 'SB1.2', to: 'PLC.I0.0'},
+                    {from: 'PSU.+', to: 'SB2.1'},
+                    {from: 'SB2.2', to: 'PLC.I0.1'},
+                ],
+            },
+            tags: [bool('START', 'I0.0'), bool('STOP', 'I0.1'), bool('MOTOR', 'Q0.0')],
+            rungs: [{logic: {series: [{parallel: [{no: 'START'}, {no: 'MOTOR'}]}, {nc: 'STOP'}, {coil: 'MOTOR'}]}}],
+        },
+    },
+    {
+        id: 'p29_wiring_pnp_npn',
+        group: 'wiring',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            wiring: {
+                plc: {
+                    supply: '24VDC', inputType: 'PNP', outputType: 'TRANSISTOR',
+                    terminals: [
+                        {id: 'L+', role: 'pwr_pos', label: 'L+'},
+                        {id: 'M', role: 'pwr_neg', label: 'M'},
+                        {id: 'COM', role: 'in_com', label: '1M'},
+                        {id: 'I0.0', role: 'di', label: 'I0.0'},
+                    ],
+                },
+                devices: [
+                    {id: 'PSU', kind: 'psu_24vdc', label: '24 VDC', terminals: [{id: '+'}, {id: '-'}]},
+                    {id: 'S1', kind: 'sensor_pnp', label: 'PNP Sensor', terminals: [{id: 'BN'}, {id: 'BU'}, {id: 'BK'}]},
+                ],
+                wires: [
+                    {from: 'PSU.+', to: 'PLC.L+'},
+                    {from: 'PSU.-', to: 'PLC.M'},
+                    {from: 'PSU.-', to: 'PLC.COM'},
+                    {from: 'PSU.+', to: 'S1.BN'},
+                    {from: 'PSU.-', to: 'S1.BU'},
+                    {from: 'S1.BK', to: 'PLC.I0.0'},
+                ],
+            },
+            tags: [bool('SENS', 'I0.0'), bool('LAMP', 'Q0.0')],
+            rungs: [{logic: {series: [{no: 'SENS'}, {coil: 'LAMP'}]}}],
+        },
+    },
+    {
+        id: 'p30_wiring_outputs',
+        group: 'wiring',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            wiring: {
+                plc: {
+                    supply: '24VDC', inputType: 'PNP', outputType: 'RELAY',
+                    terminals: [
+                        {id: 'L+', role: 'pwr_pos', label: 'L+'},
+                        {id: 'M', role: 'pwr_neg', label: 'M'},
+                        {id: '1L', role: 'out_com', label: '1L'},
+                        {id: 'Q0.0', role: 'do', label: 'Q0.0'},
+                    ],
+                },
+                devices: [
+                    {id: 'PSU', kind: 'psu_24vdc', label: '24 VDC', terminals: [{id: '+'}, {id: '-'}]},
+                    {id: 'AC', kind: 'psu_230vac', label: '230 VAC', terminals: [{id: 'L'}, {id: 'N'}]},
+                    {id: 'KM1', kind: 'load_ac', label: 'Contactor 230V', terminals: [{id: 'A1'}, {id: 'A2'}]},
+                ],
+                wires: [
+                    {from: 'PSU.+', to: 'PLC.L+'},
+                    {from: 'PSU.-', to: 'PLC.M'},
+                    {from: 'AC.L', to: 'PLC.1L'},
+                    {from: 'PLC.Q0.0', to: 'KM1.A1'},
+                    {from: 'KM1.A2', to: 'AC.N'},
+                ],
+            },
+            tags: [bool('RUN', 'I0.0'), bool('KM1', 'Q0.0')],
+            rungs: [{logic: {series: [{no: 'RUN'}, {coil: 'KM1'}]}}],
+        },
+    },
+    {
+        id: 'p31_wiring_analog',
+        group: 'wiring',
+        program: {
+            schema: 'plclab-v1',
+            meta: {scanMs: 10},
+            wiring: {
+                plc: {
+                    supply: '24VDC', inputType: 'PNP', outputType: 'RELAY', analogMode: '4-20mA',
+                    terminals: [
+                        {id: 'L+', role: 'pwr_pos', label: 'L+'},
+                        {id: 'M', role: 'pwr_neg', label: 'M'},
+                        {id: 'AI0+', role: 'ai_pos', label: 'AI0+'},
+                        {id: 'AI0-', role: 'ai_neg', label: 'AI0-'},
+                    ],
+                },
+                devices: [
+                    {id: 'PSU', kind: 'psu_24vdc', label: '24 VDC', terminals: [{id: '+'}, {id: '-'}]},
+                    {id: 'PT1', kind: 'analog_4_20ma', label: '4-20 mA Sensor', terminals: [{id: '+'}, {id: '-'}]},
+                ],
+                wires: [
+                    {from: 'PSU.+', to: 'PLC.L+'},
+                    {from: 'PSU.-', to: 'PLC.M'},
+                    {from: 'PSU.+', to: 'PT1.+'},
+                    {from: 'PT1.-', to: 'PLC.AI0+'},
+                    {from: 'PLC.AI0-', to: 'PSU.-'},
+                ],
+            },
+            tags: [word('SENSOR', 'IW0'), word('PCT', 'MW0')],
+            rungs: [{logic: {series: [{scale: ['SENSOR', 'PCT', 0, 4095, 0, 100]}]}}],
+        },
+    },
 ];
 
 /**
