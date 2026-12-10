@@ -83,8 +83,10 @@
         {{#editable}}
         <button type="button" class="btn btn-outline-secondary" data-action="undo">{{#str}} undo, filter_plclab {{/str}}</button>
         <button type="button" class="btn btn-outline-secondary" data-action="redo">{{#str}} redo, filter_plclab {{/str}}</button>
+        <button type="button" class="btn btn-outline-secondary" data-action="restore" disabled>{{#str}} restoreoriginal, filter_plclab {{/str}}</button>
         {{/editable}}
         <span class="plclab-counter text-muted" data-region="counter"></span>
+        <span class="plclab-toolbar-tools" data-region="tools"></span>
     </div>
     {{#editable}}
     <div class="plclab-palette" role="toolbar" aria-label="{{#str}} insertpalette, filter_plclab {{/str}}">

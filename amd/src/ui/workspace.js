@@ -37,6 +37,8 @@ import {renderRung, updateFlow, updateBlocks, leafElement} from './ladder';
 import {renderScene, updateScene} from './scene';
 import {renderWiring} from './wiring';
 import {renderPanel, updatePanel, compatibleTags, fillTagOptions} from './panel';
+import {themeButton} from '../theme';
+import {fullscreenButton} from '../fullscreen';
 import {Trace, drawTiming, readout, LABEL_W, PLOT_W} from './timing';
 import {History} from './history';
 import {PRESETS, findPreset} from './presets';
@@ -103,6 +105,7 @@ export class Workspace {
         this.simulate = options.monitor !== false;
         this.allowForce = options.allowForce !== false && this.editable;
         this.program = null;
+        this.original = null;
         this.compiled = null;
         this.state = null;
         this.timer = null;
@@ -161,8 +164,34 @@ export class Workspace {
         });
         Templates.replaceNodeContents(this.root, html.html, html.js);
         this.uniq = 'u' + counter;
+        this.mountToolbarTools();
         this.bind();
-        await this.load(this.options.program || findPreset(preset).program);
+        await this.load(this.options.program || findPreset(preset).program, this.options.original || null);
+    }
+
+    /**
+     * Mount the colour theme and full-screen buttons into the toolbar.
+     */
+    mountToolbarTools() {
+        const tools = this.region('tools');
+        const box = this.region('plclab');
+        if (!tools || !box) {
+            return;
+        }
+        tools.replaceChildren(
+            themeButton({
+                root: box,
+                label: t('theme'),
+                names: {vs: t('theme_vs'), 'vs-dark': t('theme_vs_dark'), 'hc-black': t('theme_hc_black')},
+                className: 'btn btn-outline-secondary',
+            }),
+            fullscreenButton({
+                root: box,
+                label: t('fullscreen'),
+                exitLabel: t('exitfullscreen'),
+                className: 'btn btn-outline-secondary',
+            })
+        );
     }
 
     /**
@@ -184,9 +213,10 @@ export class Workspace {
      * Show a program (a new one: the history is cleared and the run stops).
      *
      * @param {object} program plclab-v1 program
+     * @param {?object} [original=null] optional starting program for Restore original
      * @returns {Promise<void>}
      */
-    async load(program) {
+    async load(program, original = null) {
         this.stop();
         this.history.clear();
         this.selection = {rung: -1, path: null};
@@ -201,6 +231,8 @@ export class Workspace {
             return;
         }
         this.program = Edit.prepare(program);
+        this.original = original && validate(original) === null ? Edit.prepare(original) :
+            JSON.parse(JSON.stringify(this.program));
         this.tagName = '';
         this.switches = {};
         this.pushes = {};
@@ -710,10 +742,40 @@ export class Workspace {
         const can = this.history.can();
         const undo = this.root.querySelector('[data-action="undo"]');
         const redo = this.root.querySelector('[data-action="redo"]');
+        const restore = this.root.querySelector('[data-action="restore"]');
         if (undo) {
             undo.disabled = !can.undo;
             redo.disabled = !can.redo;
         }
+        if (restore) {
+            restore.disabled = !this.original || !this.program ||
+                JSON.stringify(this.program) === JSON.stringify(this.original);
+        }
+    }
+
+    /**
+     * Restore the program to the starting state of the current exercise or question.
+     *
+     * @returns {Promise<void>}
+     */
+    async restoreOriginal() {
+        if (!this.editable || !this.original) {
+            return;
+        }
+        this.stop();
+        this.history.clear();
+        this.selection = {rung: -1, path: null};
+        this.program = JSON.parse(JSON.stringify(this.original));
+        this.switches = {};
+        this.pushes = {};
+        this.analog = {};
+        this.forced = {};
+        this.traced = null;
+        this.selectedPin = null;
+        this.wiringChecked = false;
+        this.say('');
+        await this.show();
+        this.changed();
     }
 
     /**
@@ -842,6 +904,7 @@ export class Workspace {
             reset: () => this.restart(),
             undo: () => this.travel(false),
             redo: () => this.travel(true),
+            restore: () => this.restoreOriginal(),
             insert: () => this.insertKind(target.getAttribute('data-kind'), this.insertMode === 'branch'),
             'delete': () => this.removeSelected(),
             addrung: () => this.addRungOp(),

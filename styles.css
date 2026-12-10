@@ -842,3 +842,46 @@
     background: #ffd43b;
     color: #212529;
 }
+
+.plclab-toolbar-tools {
+    display: inline-flex;
+    gap: 0.25rem;
+}
+
+.plclab-theme-button,
+.plclab-fullscreen-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+}
+
+html.plclab-noscroll,
+html.plclab-noscroll body {
+    overflow: hidden;
+}
+
+.plclab-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    margin: 0;
+    overflow: auto;
+    background-color: var(--bs-body-bg, #fff);
+}
+
+.plclab-workspace.plclab-fullscreen {
+    padding: 0.75rem;
+    border: 0;
+    border-radius: 0;
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] {
+    background-color: #fff;
+    filter: invert(0.92) hue-rotate(180deg);
+}
+
+.plclab-workspace[data-labtheme="hc-black"] {
+    background-color: #fff;
+    filter: invert(1) hue-rotate(180deg) contrast(1.5);
+}
