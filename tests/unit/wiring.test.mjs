@@ -25,8 +25,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {validate} from '../../amd/src/engine/program.js';
-import {validateWiring, checkWiring} from '../../amd/src/engine/wiring.js';
-import {findPreset} from '../../amd/src/ui/presets.js';
+import {validateWiring, checkWiring} from '../../amd/src/engine/wiring-lazy.js';
+import {findPreset} from '../../amd/src/ui/presets-lazy.js';
 
 const golden = JSON.parse(fs.readFileSync(new URL('../golden/wiring-cases.json', import.meta.url), 'utf8'));
 

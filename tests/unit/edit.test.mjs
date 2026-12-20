@@ -25,7 +25,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validate, rungText} from '../../amd/src/engine/program.js';
 import {insertAfter, insertBranch, replaceLeaf, removeLeaf, addRung, removeRung, moveRung, addTag, removeTag, nextAddress,
-    leafPaths, usedTags, nodeAt, isLocked, isAllowed, blockFor, drivesBlock, changeBlock, removeBlock} from '../../amd/src/engine/edit.js';
+    leafPaths, usedTags, nodeAt, isLocked, isAllowed, blockFor, drivesBlock, changeBlock, removeBlock} from '../../amd/src/engine/edit-lazy.js';
 
 const base = () => ({
     schema: 'plclab-v1',

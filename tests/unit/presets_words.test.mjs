@@ -23,9 +23,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {findPreset} from '../../amd/src/ui/presets.js';
+import {findPreset} from '../../amd/src/ui/presets-lazy.js';
 import {validate} from '../../amd/src/engine/program.js';
-import {validateScenario, runScenario, valueAt} from '../../amd/src/engine/scenario.js';
+import {validateScenario, runScenario, valueAt} from '../../amd/src/engine/scenario-lazy.js';
 
 const run = (id, events, duration) => {
     const program = findPreset(id).program;

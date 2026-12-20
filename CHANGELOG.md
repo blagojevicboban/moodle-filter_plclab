@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 - 2026-12-20
+
+- Faster pages on the whole site: the internal modules are no longer part of the JavaScript that Moodle loads on every page (first.js). They are loaded only on pages that use the plugin.
+
 ## 1.0.0 - 2026-12-09 (stable)
 - First stable release of the PLCLab simulator (`MATURITY_STABLE`).
 - Complete IEC 61131-3 Ladder (LD) engine on a deterministic fixed-point scan cycle: bit logic, rising/falling edges,

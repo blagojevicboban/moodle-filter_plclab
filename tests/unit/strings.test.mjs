@@ -25,8 +25,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {STR} from '../../amd/src/ui/strings.js';
-import {KINDS} from '../../amd/src/engine/edit.js';
+import {STR} from '../../amd/src/ui/strings-lazy.js';
+import {KINDS} from '../../amd/src/engine/edit-lazy.js';
 
 const root = new URL('../../', import.meta.url);
 const keys = (lang) => {

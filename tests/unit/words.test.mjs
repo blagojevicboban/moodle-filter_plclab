@@ -24,7 +24,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validate, nodeText} from '../../amd/src/engine/program.js';
-import * as Edit from '../../amd/src/engine/edit.js';
+import * as Edit from '../../amd/src/engine/edit-lazy.js';
 
 const base = () => ({
     schema: 'plclab-v1',

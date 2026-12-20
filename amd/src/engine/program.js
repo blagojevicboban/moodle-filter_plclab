@@ -25,9 +25,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {validateProcess} from './process/models';
-import {validateWiring} from './wiring';
-import {validatePanel} from './panel';
+import {validateProcess} from './process/models-lazy';
+import {validateWiring} from './wiring-lazy';
+import {validatePanel} from './panel-lazy';
 
 export const SCHEMA = 'plclab-v1';
 

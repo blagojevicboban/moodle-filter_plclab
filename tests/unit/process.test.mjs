@@ -25,9 +25,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {validate} from '../../amd/src/engine/program.js';
-import {PROCESS_TYPES, validateProcess, createProcess} from '../../amd/src/engine/process/models.js';
-import {runClosedLoop, checkClosedLoop} from '../../amd/src/engine/process/closedloop.js';
-import {findPreset} from '../../amd/src/ui/presets.js';
+import {PROCESS_TYPES, validateProcess, createProcess} from '../../amd/src/engine/process/models-lazy.js';
+import {runClosedLoop, checkClosedLoop} from '../../amd/src/engine/process/closedloop-lazy.js';
+import {findPreset} from '../../amd/src/ui/presets-lazy.js';
 
 const golden = JSON.parse(fs.readFileSync(new URL('../golden/process-cases.json', import.meta.url), 'utf8'));
 

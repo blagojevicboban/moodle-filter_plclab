@@ -24,8 +24,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validate, rungText} from '../../amd/src/engine/program.js';
-import {PRESETS} from '../../amd/src/ui/presets.js';
-import {STR} from '../../amd/src/ui/strings.js';
+import {PRESETS} from '../../amd/src/ui/presets-lazy.js';
+import {STR} from '../../amd/src/ui/strings-lazy.js';
 
 const tags = [{name: 'A', addr: 'I0.0', type: 'BOOL'}, {name: 'Q', addr: 'Q0.0', type: 'BOOL'}];
 const program = (rungs, extra = tags) => ({schema: 'plclab-v1', tags: extra, rungs});

@@ -24,11 +24,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validate} from '../../amd/src/engine/program.js';
-import {compile, createState, scan, snapshot} from '../../amd/src/engine/scan.js';
-import {runScenario} from '../../amd/src/engine/scenario.js';
-import {diagnose, compareRuns} from '../../amd/src/engine/diagnostics.js';
-import {nextDelay, workKey, timeText, createLiveSession} from '../../amd/src/classlive.js';
-import {findPreset} from '../../amd/src/ui/presets.js';
+import {compile, createState, scan, snapshot} from '../../amd/src/engine/scan-lazy.js';
+import {runScenario} from '../../amd/src/engine/scenario-lazy.js';
+import {diagnose, compareRuns} from '../../amd/src/engine/diagnostics-lazy.js';
+import {nextDelay, workKey, timeText, createLiveSession} from '../../amd/src/classlive-lazy.js';
+import {findPreset} from '../../amd/src/ui/presets-lazy.js';
 
 test('sandbox force overrides Q and M tags while ignoring I tags', () => {
     const program = findPreset('p01_start_stop').program;
