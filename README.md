@@ -1,5 +1,7 @@
 # moodle-filter_plclab
 
+**Website:** [PLCLab on CodeLab Edu](https://codelabedu.com/plc-ladder-moodle) · [playground](https://codelabedu.com/play-plclab) · [free question packs](https://codelabedu.com/packs)
+
 PLCLab is a programmable logic controller (PLC) simulator for Moodle: IEC 61131-3 Ladder (LD) programs run by a
 deterministic fixed-point scan cycle, animated process scenes, hardware wiring exercises, an HMI operator panel and
 auto-graded questions. This is the filter, the core of the PLCLab family (`filter_plclab`, `tiny_plclab`, `qtype_plclab`).
