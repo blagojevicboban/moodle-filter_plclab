@@ -17,14 +17,13 @@
  * Entry point of filter_plclab: mounts a workspace in every [data-plclab] container of the page.
  *
  * Attributes: data-preset (preset id), data-program (plclab-v1 JSON), data-mode ("sandbox" or "readonly"),
- * data-analyzer ("0" hides the monitor), data-presets ("0" hides the exercise menu).
+ * data-analyzer ("0" hides the monitor), data-presets ("0" hides the exercise menu, "1" forces it shown).
  *
  * @module     filter_plclab/viewer
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {Workspace} from './ui/workspace';
 import {load} from './ui/langload';
 
 /**
@@ -48,14 +47,21 @@ function embeddedProgram(node) {
  * Mount all unmounted PLCLab widgets of the page.
  */
 export async function init() {
-    await load();
-    document.querySelectorAll('[data-plclab]:not([data-plclab-mounted])').forEach((node) => {
+    const nodes = Array.from(document.querySelectorAll('[data-plclab]:not([data-plclab-mounted])'));
+    if (!nodes.length) {
+        return;
+    }
+    const [, {Workspace}] = await Promise.all([
+        load(),
+        import('filter_plclab/ui/workspace-lazy'),
+    ]);
+    nodes.forEach((node) => {
         node.setAttribute('data-plclab-mounted', '1');
         const program = embeddedProgram(node);
         new Workspace(node, {
             program,
             preset: node.dataset.preset,
-            showPresets: node.dataset.presets !== '0' && !node.dataset.program,
+            showPresets: node.dataset.presets === '1' || (node.dataset.presets !== '0' && !node.dataset.program),
             readOnly: node.dataset.mode === 'readonly',
             monitor: node.dataset.analyzer !== '0',
         });

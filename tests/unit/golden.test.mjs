@@ -24,7 +24,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {validate, doubleCoils} from '../../amd/src/engine/program.js';
+import {validate, doubleCoils} from '../../amd/src/engine/program-lazy.js';
 import {compile, createState, scan, snapshot} from '../../amd/src/engine/scan-lazy.js';
 import {validateScenario, runScenario, valueAt} from '../../amd/src/engine/scenario-lazy.js';
 

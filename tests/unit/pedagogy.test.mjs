@@ -23,7 +23,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validate} from '../../amd/src/engine/program.js';
+import {validate} from '../../amd/src/engine/program-lazy.js';
 import {compile, createState, scan, snapshot} from '../../amd/src/engine/scan-lazy.js';
 import {runScenario} from '../../amd/src/engine/scenario-lazy.js';
 import {diagnose, compareRuns} from '../../amd/src/engine/diagnostics-lazy.js';

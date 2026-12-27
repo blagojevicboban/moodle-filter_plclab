@@ -23,7 +23,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validate, rungText} from '../../amd/src/engine/program.js';
+import {validate, rungText} from '../../amd/src/engine/program-lazy.js';
 import {PRESETS} from '../../amd/src/ui/presets-lazy.js';
 import {STR} from '../../amd/src/ui/strings-lazy.js';
 

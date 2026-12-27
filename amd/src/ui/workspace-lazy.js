@@ -16,7 +16,7 @@
 /**
  * The PLCLab workspace: toolbar, ladder editor, scan simulation and tag monitor.
  *
- * @module     filter_plclab/ui/workspace
+ * @module     filter_plclab/ui/workspace-lazy
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -25,7 +25,7 @@ import Templates from 'core/templates';
 import Notification from 'core/notification';
 import {
     validate, LEAVES, BLOCK_TYPES, BLOCK_OF, WORD_SLOTS, isWordKind, isWordAddr, ANALOG_MAX,
-} from '../engine/program';
+} from '../engine/program-lazy';
 import {diagnose} from '../engine/diagnostics-lazy';
 import {compile, createState, scan, snapshot} from '../engine/scan-lazy';
 import {createProcess} from '../engine/process/models-lazy';
@@ -52,6 +52,12 @@ const SYMBOLS = {
     eq: '=', ne: '<>', gt: '>', ge: '>=', lt: '<', le: '<=', add: '+', sub: '-', mul: '*', div: '/', mod: 'MOD', mov: 'MOV',
     scale: 'SCL',
 };
+const KIND_GROUPS = [
+    {key: 'contacts', open: true, kinds: ['no', 'nc', 'p', 'n', 'coil', 'ncoil', 'set', 'reset']},
+    {key: 'timers', open: false, kinds: ['ton', 'tof', 'tp', 'tonoff', 'blink']},
+    {key: 'counters', open: false, kinds: ['ctu', 'ctd', 'cres']},
+    {key: 'words', open: false, kinds: ['eq', 'ne', 'gt', 'ge', 'lt', 'le', 'add', 'sub', 'mul', 'div', 'mod', 'mov', 'scale']},
+];
 const COUNTER_TYPES = ['CTU', 'CTD', 'CTUD'];
 const MAX_FRAME_SCANS = 500;
 const AREAS = ['I', 'Q', 'M', 'IW', 'QW', 'MW'];
@@ -102,7 +108,8 @@ export class Workspace {
         this.root = root;
         this.options = options;
         this.editable = options.readOnly !== true;
-        this.simulate = options.monitor !== false;
+        this.simulate = options.simulate !== false;
+        this.showMonitor = options.monitor !== false;
         this.allowForce = options.allowForce !== false && this.editable;
         this.program = null;
         this.original = null;
@@ -151,15 +158,22 @@ export class Workspace {
             showPresets: this.options.showPresets !== false,
             editable: this.editable,
             simulate: this.simulate,
+            showMonitor: this.showMonitor,
             uniq: 'u' + (++counter),
             presetGroups: presetGroups(preset),
-            kinds: KINDS.map((kind, i) => ({
-                kind,
-                symbol: SYMBOLS[kind],
-                label: t('instr_' + kind),
-                key: i < 8 ? String(i + 1) : '',
-                gap: i > 0 && LEAVES[kind] !== LEAVES[KINDS[i - 1]] && (isWordKind(kind) || LEAVES[kind] === 'timer' ||
-                    LEAVES[kind] === 'coil' && !isCoil(KINDS[i - 1])),
+            kindGroups: KIND_GROUPS.map((group) => ({
+                key: group.key,
+                label: t('palette_' + group.key),
+                open: group.open,
+                kinds: group.kinds.map((kind) => {
+                    const idx = KINDS.indexOf(kind);
+                    return {
+                        kind,
+                        symbol: SYMBOLS[kind],
+                        label: t('instr_' + kind),
+                        key: idx >= 0 && idx < 8 ? String(idx + 1) : '',
+                    };
+                }),
             })),
         });
         Templates.replaceNodeContents(this.root, html.html, html.js);
@@ -275,6 +289,7 @@ export class Workspace {
         this.renderPanelBox();
         this.renderWiringBox();
         this.buildLadder();
+        this.updatePaletteConstraints();
         this.fillTagSelect();
         this.showWarnings();
         await this.renderMonitor();
@@ -453,7 +468,7 @@ export class Workspace {
      */
     async renderMonitor() {
         const box = this.region('monitor');
-        if (!this.simulate) {
+        if (!this.showMonitor) {
             box.hidden = true;
             return;
         }
@@ -905,6 +920,10 @@ export class Workspace {
             undo: () => this.travel(false),
             redo: () => this.travel(true),
             restore: () => this.restoreOriginal(),
+            exportjson: () => this.exportJson(),
+            copyjson: () => this.copyJson(),
+            exportsvg: () => this.exportSvg(),
+            importjson: () => this.triggerImport(),
             insert: () => this.insertKind(target.getAttribute('data-kind'), this.insertMode === 'branch'),
             'delete': () => this.removeSelected(),
             addrung: () => this.addRungOp(),
@@ -1155,6 +1174,7 @@ export class Workspace {
         const action = target.getAttribute('data-action');
         const handlers = {
             preset: () => this.load(findPreset(target.value).program),
+            importfile: () => this.importFile(target),
             mode: () => {
                 this.insertMode = target.value;
             },
@@ -1715,5 +1735,151 @@ export class Workspace {
             return;
         }
         await this.commit(next, this.selection);
+    }
+
+    /**
+     * Hide instruction buttons and groups disallowed by program constraints.
+     */
+    updatePaletteConstraints() {
+        if (!this.editable || !this.program) {
+            return;
+        }
+        this.root.querySelectorAll('.plclab-kind-group').forEach((group) => {
+            let visible = 0;
+            group.querySelectorAll('[data-action="insert"]').forEach((btn) => {
+                const ok = Edit.isAllowed(this.program, btn.getAttribute('data-kind'));
+                btn.hidden = !ok;
+                if (ok) {
+                    visible++;
+                }
+            });
+            group.hidden = visible === 0;
+        });
+    }
+
+    /**
+     * Close the Export / Import menu after an action.
+     */
+    closeIoMenu() {
+        const menu = this.region('iomenu');
+        if (menu) {
+            menu.open = false;
+        }
+    }
+
+    /**
+     * Trigger a file download with the given text content.
+     *
+     * @param {string} filename
+     * @param {string} text
+     * @param {string} mime
+     */
+    downloadText(filename, text, mime) {
+        const blob = new Blob([text], {type: mime});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /**
+     * Download the current program as a formatted plclab-v1 JSON file.
+     */
+    exportJson() {
+        this.closeIoMenu();
+        if (!this.program) {
+            return;
+        }
+        const raw = (this.program.meta && this.program.meta.title) || 'plclab-program';
+        const slug = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'plclab-program';
+        this.downloadText(`${slug}.plclab.json`, JSON.stringify(this.program, null, 2), 'application/json');
+    }
+
+    /**
+     * Copy the current plclab-v1 JSON to the clipboard.
+     *
+     * @returns {Promise<void>}
+     */
+    async copyJson() {
+        this.closeIoMenu();
+        if (!this.program) {
+            return;
+        }
+        const text = JSON.stringify(this.program, null, 2);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            this.say(t('copiedjson'));
+        }
+    }
+
+    /**
+     * Export the rendered ladder rungs as a standalone SVG file.
+     */
+    exportSvg() {
+        this.closeIoMenu();
+        const svgs = Array.from(this.root.querySelectorAll('.plclab-rung-svg'));
+        if (!svgs.length) {
+            return;
+        }
+        let y = 12;
+        let maxW = 400;
+        const parts = [];
+        svgs.forEach((svg) => {
+            const vb = svg.viewBox && svg.viewBox.baseVal;
+            const w = (vb && vb.width) || Number(svg.getAttribute('width')) || 400;
+            const h = (vb && vb.height) || Number(svg.getAttribute('height')) || 80;
+            maxW = Math.max(maxW, w);
+            parts.push(`<g transform="translate(12,${y})">${svg.innerHTML}</g>`);
+            y += h + 12;
+        });
+        const out = `<svg xmlns="http://www.w3.org/2000/svg" width="${maxW + 24}" height="${y}"` +
+            ` viewBox="0 0 ${maxW + 24} ${y}"><style>` +
+            `.plclab-wire,.plclab-rail,.plclab-sym{fill:none;stroke:#343a40;stroke-width:2}` +
+            `.plclab-wire.plclab-on,.plclab-leaf.plclab-on .plclab-sym{stroke:#198754;stroke-width:3}` +
+            `.plclab-tag,.plclab-sym-text{font:bold 13px system-ui,sans-serif;fill:#212529}` +
+            `.plclab-addr{font:11px system-ui,sans-serif;fill:#495057}` +
+            `</style>${parts.join('')}</svg>`;
+        this.downloadText('plclab-ladder.svg', out, 'image/svg+xml');
+    }
+
+    /**
+     * Open the hidden file picker to import a plclab-v1 JSON file.
+     */
+    triggerImport() {
+        this.closeIoMenu();
+        const input = this.region('importfile');
+        if (input) {
+            input.value = '';
+            input.click();
+        }
+    }
+
+    /**
+     * Read, validate and load an imported plclab-v1 JSON file.
+     *
+     * @param {HTMLInputElement} input
+     * @returns {Promise<void>}
+     */
+    async importFile(input) {
+        const file = input.files && input.files[0];
+        if (!file) {
+            return;
+        }
+        try {
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            const problem = validate(parsed);
+            if (problem !== null) {
+                this.say(t('importbad', problem));
+                return;
+            }
+            await this.commit(Edit.prepare(parsed), {rung: -1, path: null});
+        } catch (err) {
+            this.say(t('importbad', err && err.message ? err.message : 'JSON'));
+        }
     }
 }

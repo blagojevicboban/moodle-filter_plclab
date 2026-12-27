@@ -25,7 +25,7 @@
  */
 
 import {PANEL_KINDS, tagFitsKind} from '../engine/panel-lazy';
-import {BLOCK_TYPES} from '../engine/program';
+import {BLOCK_TYPES} from '../engine/program-lazy';
 import {t} from './strings-lazy';
 
 const NS = 'http://www.w3.org/2000/svg';

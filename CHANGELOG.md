@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 - 2026-12-27
+
+- True lazy loading: moved `ui/workspace` and `engine/program` to `-lazy` modules, cutting global `first.js` footprint from 45.5 KB to 2.5 KB.
+- Native dark and high-contrast themes via CSS custom properties (removed `filter: invert(...)` and conflicting `prefers-color-scheme: dark` overrides).
+- Export / Import toolbar menu: download JSON, copy JSON, download SVG ladder, and import validated `plclab-v1` JSON.
+- Grouped collapsible instruction palette (contacts & coils, timers, counters, words & compare) that respects `constraints.allowed`, plus mobile responsive CSS (`@media (max-width: 768px)`).
+- Separated `showMonitor` (tag monitor and timing diagram) from `simulate` (Run/Stop/Step/Reset, scenes, HMI panel) and deduplicated `js_call_amd` per page in `text_filter`.
+
 ## 1.0.1 - 2026-12-20
 
 - Faster pages on the whole site: the internal modules are no longer part of the JavaScript that Moodle loads on every page (first.js). They are loaded only on pages that use the plugin.

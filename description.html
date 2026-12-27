@@ -1,6 +1,6 @@
 <div>
   <p><strong>PLCLab Viewer: a PLC Simulator for Moodle</strong></p>
-  <p><em>IEC 61131-3 Ladder (LD) simulator for Moodle with 7 animated industrial process scenes, interactive hardware wiring, an HMI operator panel, timing diagrams and 38 built-in exercises. Runs 100% in the browser.</em></p>
+  <p><em>IEC 61131-3 Ladder (LD) simulator for Moodle with 7 animated industrial process scenes, interactive hardware wiring, an HMI operator panel, timing diagrams and 36 built-in exercises. Runs 100% in the browser.</em></p>
   <div>
     <a href="https://github.com/blagojevicboban/moodle-filter_plclab/actions" target="_blank" rel="noreferrer noopener"><img src="https://github.com/blagojevicboban/moodle-filter_plclab/actions/workflows/ci.yml/badge.svg" alt="Moodle Plugin CI"></a>
     <a href="https://moodle.org" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/Moodle-4.5%20to%205.3-orange.svg" alt="Moodle 4.5 to 5.3"></a>
@@ -8,18 +8,11 @@
   </div>
 
   <hr>
-  <p><strong>What's new in 1.0.1</strong></p>
+  <p><strong>What's new in 1.1.0</strong></p>
   <ul>
-    <li><strong>Faster pages on the whole site:</strong> the internal modules are no longer part of the JavaScript that Moodle loads on every page. They are loaded only on pages that use the plugin.</li>
-  </ul>
-
-  <hr>
-  <p><strong>What's new in 1.0.0</strong></p>
-  <ul>
-    <li><strong>Stable 1.0.0 release:</strong> complete PLC curriculum coverage with 38 ready-to-use exercises across bit logic, timers, counters, word arithmetic, process scenes, hardware wiring, HMI panels and troubleshooting.</li>
-    <li><strong>Process scenes:</strong> seven fixed-point animated SVG processes (tank, car park, traffic light, box packing, garage door, chamber heater, two-stage conveyor).</li>
-    <li><strong>Hardware wiring and HMI panel:</strong> interactive terminal wiring checker (24 VDC, 230 VAC, PNP/NPN, relay/transistor, 0-10 V and 4-20 mA) and live HMI widgets (buttons, lamps, numeric displays, gauges, bars).</li>
-    <li><strong>Troubleshooting tools:</strong> sandbox tag forcing, selective timing-diagram tracing, static ladder diagnostics (double coil, missing reset, unreachable rung) and classroom live broadcast.</li>
+    <li><strong>True lazy loading:</strong> workspace and program modules load on demand, reducing global JavaScript payload from 45.5 KB to 2.5 KB.</li>
+    <li><strong>Native dark and high-contrast themes:</strong> CSS variables preserve exact power-flow, process scene, HMI lamp and wiring colours.</li>
+    <li><strong>Export / Import and grouped palette:</strong> download/copy/import JSON, export SVG ladder, collapsible instruction groups and mobile-responsive layout.</li>
   </ul>
 
   <hr>
@@ -33,11 +26,12 @@
 
   <hr>
   <p><strong>The PLCLab plugins</strong></p>
-  <p>PLCLab has three plugins that work together. Install the filter first.</p>
+  <p>PLCLab has four plugins that work together. Install the filter first.</p>
   <ul>
     <li><strong>PLCLab Viewer (filter_plclab):</strong> the PLC simulator. (this plugin)</li>
     <li><strong>PLCLab for TinyMCE (tiny_plclab):</strong> a TinyMCE button that inserts and edits programs in pages, books, lessons and quiz text.</li>
     <li><strong>PLCLab question type (qtype_plclab):</strong> auto-graded PLC programming questions; the PHP server recomputes the grade by running the submitted program.</li>
+    <li><strong>PLCLab assignment submission (assignsubmission_plclab):</strong> submit PLC ladder programs in Moodle Assignments with a live runnable viewer in the grader.</li>
   </ul>
 
   <hr>

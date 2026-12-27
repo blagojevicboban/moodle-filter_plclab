@@ -24,7 +24,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {LEAVES, BLOCK_TYPES, MAX_COUNT, WORD_SLOTS, isWordKind, isWordAddr, ANALOG_MAX} from './program';
+import {LEAVES, BLOCK_TYPES, MAX_COUNT, WORD_SLOTS, isWordKind, isWordAddr, ANALOG_MAX} from './program-lazy';
 
 export const DEFAULT_SCAN_MS = 10;
 

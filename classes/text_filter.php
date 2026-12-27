@@ -32,6 +32,9 @@ namespace filter_plclab;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class text_filter extends \core_filters\text_filter {
+    /** @var \WeakMap|null Pages that already scheduled the viewer AMD module. */
+    private static ?\WeakMap $loadedpages = null;
+
     /**
      * Load the PLCLab viewer AMD module when the text contains an embedded program.
      *
@@ -44,7 +47,11 @@ class text_filter extends \core_filters\text_filter {
         if (!is_string($text) || strpos($text, 'data-plclab') === false) {
             return $text;
         }
-        $PAGE->requires->js_call_amd('filter_plclab/viewer', 'init');
+        self::$loadedpages ??= new \WeakMap();
+        if (!isset(self::$loadedpages[$PAGE])) {
+            self::$loadedpages[$PAGE] = true;
+            $PAGE->requires->js_call_amd('filter_plclab/viewer', 'init');
+        }
         return $text;
     }
 }

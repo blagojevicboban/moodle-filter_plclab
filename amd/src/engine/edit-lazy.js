@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {LEAVES, BLOCK_TYPES, BLOCK_OF, MAX_BLOCKS, WORD_SLOTS, validate, isWordAddr} from './program';
+import {LEAVES, BLOCK_TYPES, BLOCK_OF, MAX_BLOCKS, WORD_SLOTS, validate, isWordAddr} from './program-lazy';
 
 const AREAS = ['I', 'Q', 'M', 'IW', 'QW', 'MW'];
 const MAX_WORDS = 32;

@@ -20,7 +20,7 @@
  * reset) and function blocks (timers ton, tof, tp, tonoff, blink; counters ctu, ctd, cres). A function block keeps its
  * state in a named block of program.blocks; a contact may read the output of a block by its name.
  *
- * @module     filter_plclab/engine/program
+ * @module     filter_plclab/engine/program-lazy
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

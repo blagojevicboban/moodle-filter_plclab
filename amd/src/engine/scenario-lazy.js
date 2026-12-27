@@ -23,7 +23,7 @@
  */
 
 import {compile, createState, scan, snapshot} from './scan-lazy';
-import {isWordAddr, ANALOG_MAX} from './program';
+import {isWordAddr, ANALOG_MAX} from './program-lazy';
 
 export const MAX_SCANS = 20000;
 

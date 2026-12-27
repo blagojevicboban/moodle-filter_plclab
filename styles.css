@@ -1,8 +1,24 @@
 .plclab-workspace {
-    border: 1px solid #ced4da;
+    --plc-bg: #fff;
+    --plc-surface: #f8f9fa;
+    --plc-surface-alt: #f1f3f5;
+    --plc-border: #ced4da;
+    --plc-border-light: #dee2e6;
+    --plc-text: #212529;
+    --plc-muted: #495057;
+    --plc-wire: #6c757d;
+    --plc-rail: #343a40;
+    --plc-on: #198754;
+    --plc-grid: #dee2e6;
+    --plc-sel-bg: rgba(13, 110, 253, 0.08);
+    --plc-val-on-bg: #d1e7dd;
+    --plc-val-on-fg: #0f5132;
+    border: 1px solid var(--plc-border);
     border-radius: 0.5rem;
     padding: 0.75rem;
     margin: 0.5rem 0;
+    background: var(--plc-bg);
+    color: var(--plc-text);
 }
 
 .plclab-toolbar {
@@ -123,51 +139,51 @@
 
 .plclab-wire,
 .plclab-rail {
-    stroke: #6c757d;
+    stroke: var(--plc-wire);
     stroke-width: 2;
     fill: none;
 }
 
 .plclab-rail {
-    stroke: #343a40;
+    stroke: var(--plc-rail);
     stroke-width: 3;
 }
 
 .plclab-wire.plclab-on {
-    stroke: #198754;
+    stroke: var(--plc-on);
     stroke-width: 3;
 }
 
 .plclab-sym {
-    stroke: #343a40;
+    stroke: var(--plc-rail);
     stroke-width: 3;
     fill: none;
 }
 
 .plclab-leaf.plclab-on .plclab-sym {
-    stroke: #198754;
+    stroke: var(--plc-on);
 }
 
 .plclab-sym-text {
     font-size: 13px;
     font-weight: bold;
-    fill: #343a40;
+    fill: var(--plc-rail);
     stroke: none;
 }
 
 .plclab-leaf.plclab-on .plclab-sym-text {
-    fill: #198754;
+    fill: var(--plc-on);
 }
 
 .plclab-tag {
     font-size: 13px;
     font-weight: bold;
-    fill: #212529;
+    fill: var(--plc-text);
 }
 
 .plclab-addr {
     font-size: 11px;
-    fill: #495057;
+    fill: var(--plc-muted);
 }
 
 .plclab-live {
@@ -203,8 +219,8 @@
 }
 
 .plclab-value-on {
-    background: #d1e7dd;
-    color: #0f5132;
+    background: var(--plc-val-on-bg);
+    color: var(--plc-val-on-fg);
 }
 
 .plclab-addtag {
@@ -222,23 +238,6 @@
 .plclab-switch {
     margin: 0 0.5rem 0 0;
     white-space: nowrap;
-}
-
-@media (prefers-color-scheme: dark) {
-    .plclab-wire,
-    .plclab-sym,
-    .plclab-rail,
-    .plclab-sym-text,
-    .plclab-tag {
-        stroke: currentcolor;
-    }
-
-    .plclab-sym-text,
-    .plclab-tag,
-    .plclab-addr {
-        fill: currentcolor;
-        stroke: none;
-    }
 }
 
 .plclab-workspace .custom-select {
@@ -287,7 +286,7 @@
 }
 
 .plclab-grid {
-    stroke: #dee2e6;
+    stroke: var(--plc-grid);
     stroke-width: 1;
 }
 
@@ -299,7 +298,7 @@
 .plclab-axis,
 .plclab-signal {
     font-size: 11px;
-    fill: #495057;
+    fill: var(--plc-muted);
 }
 
 .plclab-blocks .plclab-preset-input {
@@ -310,17 +309,6 @@
 
 .plclab-speed-label {
     margin: 0 0.25rem 0 0.5rem;
-}
-
-@media (prefers-color-scheme: dark) {
-    .plclab-axis,
-    .plclab-signal {
-        fill: currentcolor;
-    }
-
-    .plclab-grid {
-        stroke: #495057;
-    }
 }
 
 .plclab-kind-gap {
@@ -877,11 +865,215 @@ html.plclab-noscroll body {
 }
 
 .plclab-workspace[data-labtheme="vs-dark"] {
-    background-color: #fff;
-    filter: invert(0.92) hue-rotate(180deg);
+    --plc-bg: #1e1e1e;
+    --plc-surface: #252526;
+    --plc-surface-alt: #2d2d30;
+    --plc-border: #3c3c3c;
+    --plc-border-light: #444;
+    --plc-text: #e6e6e6;
+    --plc-muted: #b0b7c0;
+    --plc-wire: #9aa0a6;
+    --plc-rail: #d4d4d4;
+    --plc-on: #40c057;
+    --plc-grid: #3c3c3c;
+    --plc-sel-bg: rgba(77, 171, 247, 0.16);
+    --plc-val-on-bg: #1b4332;
+    --plc-val-on-fg: #b7e4c7;
+    color-scheme: dark;
 }
 
 .plclab-workspace[data-labtheme="hc-black"] {
-    background-color: #fff;
-    filter: invert(1) hue-rotate(180deg) contrast(1.5);
+    --plc-bg: #000;
+    --plc-surface: #0a0a0a;
+    --plc-surface-alt: #141414;
+    --plc-border: #fff;
+    --plc-border-light: #ccc;
+    --plc-text: #fff;
+    --plc-muted: #f1f3f5;
+    --plc-wire: #e9ecef;
+    --plc-rail: #fff;
+    --plc-on: #69db7c;
+    --plc-grid: #666;
+    --plc-sel-bg: rgba(255, 212, 59, 0.25);
+    --plc-val-on-bg: #0b5d1e;
+    --plc-val-on-fg: #fff;
+    color-scheme: dark;
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-scene,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-wiring,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-panel,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-operands,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-scene,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-wiring,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-panel,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-operands {
+    background: var(--plc-surface);
+    border-color: var(--plc-border);
+    color: var(--plc-text);
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-scene-head,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-wiring-head,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-panel-head,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-hmi-cap,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-hmi-gval,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-rung-label,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-scene-head,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-wiring-head,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-panel-head,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-hmi-cap,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-hmi-gval,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-rung-label {
+    color: var(--plc-text);
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-hmi-card,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-hmi-card {
+    background: var(--plc-surface-alt);
+    border-color: var(--plc-border);
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-scene-svg,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-wiring-svg,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-scene-svg,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-wiring-svg {
+    background: #14171a;
+    border-color: var(--plc-border);
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-sc-txt,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-sc-big,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-w-title,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-pin-lbl,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-sc-txt,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-sc-big,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-w-title,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-pin-lbl {
+    fill: var(--plc-text);
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-w-sub,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-w-sub {
+    fill: var(--plc-muted);
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-sc-frame,
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-w-dev,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-sc-frame,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-w-dev {
+    fill: #25292e;
+    stroke: #868e96;
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .plclab-w-plc,
+.plclab-workspace[data-labtheme="hc-black"] .plclab-w-plc {
+    fill: #183049;
+    stroke: #4dabf7;
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .table,
+.plclab-workspace[data-labtheme="hc-black"] .table {
+    color: var(--plc-text);
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .form-control,
+.plclab-workspace[data-labtheme="vs-dark"] .custom-select,
+.plclab-workspace[data-labtheme="hc-black"] .form-control,
+.plclab-workspace[data-labtheme="hc-black"] .custom-select {
+    background-color: var(--plc-surface-alt);
+    color: var(--plc-text);
+    border-color: var(--plc-border);
+}
+
+.plclab-workspace[data-labtheme="vs-dark"] .btn-outline-secondary,
+.plclab-workspace[data-labtheme="hc-black"] .btn-outline-secondary {
+    color: var(--plc-text);
+    border-color: var(--plc-border-light);
+}
+
+.plclab-io {
+    position: relative;
+    display: inline-block;
+}
+
+.plclab-io summary {
+    list-style: none;
+}
+
+.plclab-io-menu {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 0.25rem);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 10rem;
+    padding: 0.4rem;
+    background: var(--plc-bg);
+    border: 1px solid var(--plc-border);
+    border-radius: 0.25rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.plclab-kind-groups {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin-bottom: 0.35rem;
+}
+
+.plclab-kind-group {
+    border: 1px solid var(--plc-border);
+    border-radius: 0.25rem;
+    padding: 0.2rem 0.4rem;
+    background: var(--plc-surface);
+}
+
+.plclab-kind-group summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: bold;
+    user-select: none;
+}
+
+.plclab-kind-group[open] summary {
+    margin-bottom: 0.3rem;
+}
+
+@media (max-width: 768px) {
+    .plclab-workspace {
+        padding: 0.5rem;
+    }
+
+    .plclab-toolbar {
+        gap: 0.35rem;
+    }
+
+    .plclab-preset {
+        width: 100%;
+    }
+
+    .plclab-kind {
+        min-width: 2.35rem;
+        min-height: 2.35rem;
+        padding: 0.2rem 0.35rem;
+        font-size: 0.85rem;
+    }
+
+    .plclab-kind-groups {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .plclab-hmi-card {
+        min-width: 6.5rem;
+        flex: 1 1 6.5rem;
+    }
+
+    .plclab-monitor {
+        overflow-x: auto;
+    }
 }

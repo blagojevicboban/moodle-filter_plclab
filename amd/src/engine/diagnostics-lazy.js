@@ -24,7 +24,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {LEAVES, WORD_SLOTS, isWordKind} from './program';
+import {LEAVES, WORD_SLOTS, isWordKind} from './program-lazy';
 
 /**
  * Walk a rung tree and record writes (coils, set, reset, word dest) and contradictory series contacts.

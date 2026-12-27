@@ -17,8 +17,8 @@
 {{!
     @template filter_plclab/workspace
 
-    The PLCLab workspace frame: toolbar with the exercise menu and Run, Stop, Step, Reset, the editing palette, the
-    ladder and the monitor. The rungs are drawn by JavaScript as SVG and the monitor is the template
+    The PLCLab workspace frame: toolbar with the exercise menu and Run, Stop, Step, Reset, the grouped editing
+    palette, the ladder and the monitor. The rungs are drawn by JavaScript as SVG and the monitor is the template
     filter_plclab/monitor.
 
     Context variables required for this template:
@@ -26,12 +26,9 @@
     * uniq - string, unique suffix for element ids
     * editable - bool, show the editing palette
     * simulate - bool, show Run, Stop, Step and Reset
+    * showMonitor - bool, show the timing diagram and tag monitor
     * presetGroups - array of groups with label and presets (id, label, selected)
-    * kinds - array of instructions of the palette (kind, symbol, label, key, gap)
-    * labels - object with the texts built from JavaScript strings (title of the palette buttons and so on)
-
-    The operand fields of a selected word instruction are built by JavaScript into the region operands.
-    The timing diagram is drawn by JavaScript (filter_plclab/ui/timing) into the region timing.
+    * kindGroups - array of instruction groups with key, label, open, and kinds (kind, symbol, label, key)
 
     Example context (json):
     {
@@ -39,16 +36,18 @@
         "uniq": "x1y2z3",
         "editable": true,
         "simulate": true,
+        "showMonitor": true,
         "presetGroups": [
             {"label": "Bit logic", "presets": [
                 {"id": "p01_start_stop", "label": "Start-stop with a latch", "selected": true},
                 {"id": "p02_interlock", "label": "Two motors with an interlock", "selected": false}
             ]}
         ],
-        "kinds": [
-            {"kind": "no", "symbol": "NO", "label": "Normally open contact", "key": "1", "gap": false},
-            {"kind": "coil", "symbol": "( )", "label": "Coil", "key": "5", "gap": true},
-            {"kind": "add", "symbol": "+", "label": "Add (ADD)", "key": "", "gap": true}
+        "kindGroups": [
+            {"key": "contacts", "label": "Contacts & coils", "open": true, "kinds": [
+                {"kind": "no", "symbol": "NO", "label": "Normally open contact", "key": "1"},
+                {"kind": "coil", "symbol": "( )", "label": "Coil", "key": "5"}
+            ]}
         ]
     }
 }}
@@ -85,6 +84,18 @@
         <button type="button" class="btn btn-outline-secondary" data-action="redo">{{#str}} redo, filter_plclab {{/str}}</button>
         <button type="button" class="btn btn-outline-secondary" data-action="restore" disabled>{{#str}} restoreoriginal, filter_plclab {{/str}}</button>
         {{/editable}}
+        <details class="plclab-io" data-region="iomenu">
+            <summary class="btn btn-outline-secondary">{{#str}} exportimport, filter_plclab {{/str}}</summary>
+            <div class="plclab-io-menu">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="exportjson">{{#str}} exportjson, filter_plclab {{/str}}</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="copyjson">{{#str}} copyjson, filter_plclab {{/str}}</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="exportsvg">{{#str}} exportsvg, filter_plclab {{/str}}</button>
+                {{#editable}}
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="importjson">{{#str}} importjson, filter_plclab {{/str}}</button>
+                <input type="file" accept=".json,application/json" data-action="importfile" data-region="importfile" hidden>
+                {{/editable}}
+            </div>
+        </details>
         <span class="plclab-counter text-muted" data-region="counter"></span>
         <span class="plclab-toolbar-tools" data-region="tools"></span>
     </div>
@@ -101,12 +112,6 @@
                 {{#str}} mode_branch, filter_plclab {{/str}}
             </label>
         </fieldset>
-        <span class="plclab-kinds">
-            {{#kinds}}
-            <button type="button" class="btn btn-outline-secondary plclab-kind{{#gap}} plclab-kind-gap{{/gap}}" data-action="insert"
-                data-kind="{{kind}}" aria-label="{{label}}" title="{{label}}{{#key}} ({{key}}){{/key}}">{{symbol}}</button>
-            {{/kinds}}
-        </span>
         <label class="plclab-tag-label" for="plclab-tag-{{uniq}}">{{#str}} taglabel, filter_plclab {{/str}}</label>
         <select id="plclab-tag-{{uniq}}" class="custom-select plclab-tag-select" data-region="tagselect"></select>
         <button type="button" class="btn btn-outline-danger" data-action="delete">{{#str}} deleteleaf, filter_plclab {{/str}}</button>
@@ -114,6 +119,19 @@
         <button type="button" class="btn btn-outline-secondary" data-action="removerung">{{#str}} removerung, filter_plclab {{/str}}</button>
         <button type="button" class="btn btn-outline-secondary" data-action="rungup">{{#str}} rungup, filter_plclab {{/str}}</button>
         <button type="button" class="btn btn-outline-secondary" data-action="rungdown">{{#str}} rungdown, filter_plclab {{/str}}</button>
+    </div>
+    <div class="plclab-kind-groups" role="group" aria-label="{{#str}} insertpalette, filter_plclab {{/str}}">
+        {{#kindGroups}}
+        <details class="plclab-kind-group" data-group="{{key}}"{{#open}} open{{/open}}>
+            <summary>{{label}}</summary>
+            <span class="plclab-kinds">
+                {{#kinds}}
+                <button type="button" class="btn btn-outline-secondary plclab-kind" data-action="insert"
+                    data-kind="{{kind}}" aria-label="{{label}}" title="{{label}}{{#key}} ({{key}}){{/key}}">{{symbol}}</button>
+                {{/kinds}}
+            </span>
+        </details>
+        {{/kindGroups}}
     </div>
     <div class="plclab-operands" data-region="operands" role="group" hidden></div>
     <p class="plclab-help text-muted small">{{#str}} keyshelp, filter_plclab {{/str}}</p>
@@ -127,7 +145,7 @@
     <div class="plclab-wiring" data-region="wiring" hidden></div>
     <div class="plclab-ladder" data-region="ladder" role="group" aria-label="{{#str}} ladderlabel, filter_plclab {{/str}}"></div>
     <div class="plclab-warnings" data-region="warnings"></div>
-    {{#simulate}}
+    {{#showMonitor}}
     <details class="plclab-timing" data-region="timingbox" open>
         <summary>{{#str}} timing, filter_plclab {{/str}}</summary>
         <div class="plclab-timing-tools">
@@ -146,6 +164,6 @@
         <div class="plclab-timing-scroll" data-region="timing"></div>
         <p class="plclab-timing-readout small" data-region="timingreadout" role="status"></p>
     </details>
-    {{/simulate}}
+    {{/showMonitor}}
     <div class="plclab-monitor" data-region="monitor"></div>
 </div>
