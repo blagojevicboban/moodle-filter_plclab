@@ -55,7 +55,7 @@ export async function init() {
         load(),
         import('filter_plclab/ui/workspace-lazy'),
     ]);
-    nodes.forEach((node) => {
+    nodes.filter((node) => !node.hasAttribute('data-plclab-mounted')).forEach((node) => {
         node.setAttribute('data-plclab-mounted', '1');
         const program = embeddedProgram(node);
         new Workspace(node, {

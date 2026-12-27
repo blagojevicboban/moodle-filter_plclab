@@ -879,6 +879,7 @@ html.plclab-noscroll body {
     --plc-sel-bg: rgba(77, 171, 247, 0.16);
     --plc-val-on-bg: #1b4332;
     --plc-val-on-fg: #b7e4c7;
+    --bs-secondary-color: var(--plc-muted);
     color-scheme: dark;
 }
 
@@ -897,6 +898,7 @@ html.plclab-noscroll body {
     --plc-sel-bg: rgba(255, 212, 59, 0.25);
     --plc-val-on-bg: #0b5d1e;
     --plc-val-on-fg: #fff;
+    --bs-secondary-color: var(--plc-muted);
     color-scheme: dark;
 }
 

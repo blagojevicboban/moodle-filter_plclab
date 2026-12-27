@@ -1173,7 +1173,7 @@ export class Workspace {
         const target = e.target;
         const action = target.getAttribute('data-action');
         const handlers = {
-            preset: () => this.load(findPreset(target.value).program),
+            preset: () => this.load(findPreset(target.value).program).then(() => this.changed()),
             importfile: () => this.importFile(target),
             mode: () => {
                 this.insertMode = target.value;
