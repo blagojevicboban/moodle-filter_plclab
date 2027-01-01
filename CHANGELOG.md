@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 - 2027-01-01
+
+- Optional Lab Tutor: with the plugin `local_labtutor` installed and switched on, a tutor character beside an exercise gives three levels of hints, never the solution. Without that plugin nothing changes.
+
 ## 1.1.0 - 2026-12-27
 
 - True lazy loading: moved `ui/workspace` and `engine/program` to `-lazy` modules, cutting global `first.js` footprint from 45.5 KB to 2.5 KB.
