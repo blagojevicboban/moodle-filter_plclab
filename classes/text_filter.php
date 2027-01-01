@@ -50,7 +50,9 @@ class text_filter extends \core_filters\text_filter {
         self::$loadedpages ??= new \WeakMap();
         if (!isset(self::$loadedpages[$PAGE])) {
             self::$loadedpages[$PAGE] = true;
-            $PAGE->requires->js_call_amd('filter_plclab/viewer', 'init');
+            $context = $PAGE->context;
+            $tutor = class_exists('\\local_labtutor\\local\\tutor') ? \local_labtutor\local\tutor::config($context) : null;
+            $PAGE->requires->js_call_amd('filter_plclab/viewer', 'init', [$tutor]);
         }
         return $text;
     }

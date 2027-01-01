@@ -44,9 +44,68 @@ function embeddedProgram(node) {
 }
 
 /**
- * Mount all unmounted PLCLab widgets of the page.
+ * Plain-text statement before a PLCLab embed.
+ *
+ * @param {Element} node
+ * @returns {string}
  */
-export async function init() {
+function taskOf(node) {
+    const before = node.previousElementSibling;
+    return before && /^(P|H[1-6]|DIV)$/.test(before.tagName) && !before.querySelector('[data-plclab]')
+        ? before.textContent.trim().slice(0, 1500) : '';
+}
+
+/**
+ * Mount the optional Lab Tutor character (local_labtutor) beside an editable PLCLab workspace.
+ *
+ * @param {Element} node
+ * @param {object} workspace
+ * @param {boolean} readOnly
+ * @param {?object} tutor
+ */
+async function addTutor(node, workspace, readOnly, tutor) {
+    if (!tutor || readOnly) {
+        return;
+    }
+    const host = workspace.root || node;
+    const task = taskOf(node);
+    try {
+        const {mount: mountTutor} = await import('local_labtutor/avatar');
+        await mountTutor(host, {
+            contextid: tutor.contextid,
+            kind: 'plclab',
+            name: tutor.name,
+            ai: tutor.ai,
+            openquiz: tutor.openquiz || '',
+            speech: Boolean(tutor.speech),
+            speechlang: tutor.speechlang || '',
+            lang: () => 'PLC Ladder Logic',
+            getTask: () => task,
+            getWork: () => {
+                try {
+                    const data = typeof workspace.getProgram === 'function' ? workspace.getProgram() : workspace.program;
+                    return data ? JSON.stringify(data).slice(0, 5000) : '';
+                } catch (e) {
+                    return '';
+                }
+            },
+            getProblem: () => {
+                const el = host.querySelector('.alert-danger, .plclab-error, .plclab-status');
+                return el ? el.textContent.trim().slice(0, 1000) : '';
+            },
+            getOutcome: () => (host.querySelector('.alert-danger, .plclab-error') ? 'error' : ''),
+        });
+    } catch (e) {
+        // Optional companion plugin: without local_labtutor the simulator works as before.
+    }
+}
+
+/**
+ * Mount all unmounted PLCLab widgets of the page.
+ *
+ * @param {?object} [tutor=null] Lab Tutor config (local_labtutor), null when off
+ */
+export async function init(tutor = null) {
     const nodes = Array.from(document.querySelectorAll('[data-plclab]:not([data-plclab-mounted])'));
     if (!nodes.length) {
         return;
@@ -58,12 +117,14 @@ export async function init() {
     nodes.filter((node) => !node.hasAttribute('data-plclab-mounted')).forEach((node) => {
         node.setAttribute('data-plclab-mounted', '1');
         const program = embeddedProgram(node);
-        new Workspace(node, {
+        const readOnly = node.dataset.mode === 'readonly';
+        const workspace = new Workspace(node, {
             program,
             preset: node.dataset.preset,
             showPresets: node.dataset.presets === '1' || (node.dataset.presets !== '0' && !node.dataset.program),
-            readOnly: node.dataset.mode === 'readonly',
+            readOnly,
             monitor: node.dataset.analyzer !== '0',
         });
+        addTutor(node, workspace, readOnly, tutor);
     });
 }
